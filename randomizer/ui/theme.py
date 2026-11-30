@@ -306,7 +306,10 @@ def apply_color_mode(self):
         self._enemy_buffs_view_dirty = True
         if self.enemy_buffs_view_visible():
             self.after_idle(self.refresh_enemy_buffs_view)
-    for canvas_name in ('game_mode_selection_canvas', 'settings_canvas', 'grid_canvas', 'enemy_buffs_canvas'):
+    for canvas_name in (
+        'game_mode_selection_canvas', 'settings_canvas', 'grid_canvas', 'shop_canvas',
+        'enemy_buffs_canvas',
+    ):
         canvas = getattr(self, canvas_name, None)
         if canvas is not None:
             canvas.configure(background=palette['canvas'])
@@ -317,7 +320,7 @@ def apply_color_mode(self):
     for slider in getattr(self, 'reward_weight_slider_controls', ()):
         slider.refresh_theme(palette)
     for text_name in (
-        'rewards_text', 'unlocks_text', 'archipelago_history_text'
+        'rewards_text', 'unlocks_text', 'archipelago_history_text', 'shop_summary_text',
     ):
         text_widget = getattr(self, text_name, None)
         if text_widget is not None:

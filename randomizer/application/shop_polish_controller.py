@@ -722,16 +722,14 @@ class ShopPolishController(ShopArchipelagoController):
     ):
         buff_category = category in {'Unit Buffs', 'Power Buffs'}
         if not buff_category:
-            self.shop_buff_target_frame.pack_forget()
-            self.shop_catalogue_back_button.pack_forget()
+            self.shop_buff_target_frame.grid_remove()
+            self.shop_catalogue_back_button.grid_remove()
             self._shop_buff_target_ids = {}
             return ''
-        self.shop_buff_target_frame.pack(
-            side='left', before=self.shop_search_label
+        self.shop_buff_target_frame.grid(
+            row=4, column=0, columnspan=2, sticky='ew', pady=(4, 0)
         )
-        self.shop_catalogue_back_button.pack(
-            side='left', before=self.shop_buff_target_frame, padx=(0, 10)
-        )
+        self.shop_catalogue_back_button.grid(row=3, column=0, sticky='w', pady=(4, 0))
         is_unit = category == 'Unit Buffs'
         owned = active_tech if is_unit else active_powers
         global_targets = shop_global_buff_target_ids()
@@ -883,7 +881,7 @@ class ShopPolishController(ShopArchipelagoController):
         tree.column(
             'upgrades',
             width=130 if access_category else 0,
-            minwidth=100 if access_category else 0,
+            minwidth=75 if access_category else 0,
             stretch=access_category,
         )
         tree.heading(
@@ -1518,9 +1516,7 @@ class ShopPolishController(ShopArchipelagoController):
             browsable_count = len(
                 owned_targets & {item.target_id for item in buff_entries}
             )
-            self.shop_upgrade_selected_button.pack(
-                side='left', before=self.shop_purchase_button
-            )
+            self.shop_upgrade_selected_button.grid()
             if can_upgrade:
                 action_text = (
                     'Open Selected Power Upgrades'
@@ -1542,7 +1538,7 @@ class ShopPolishController(ShopArchipelagoController):
                 state=action_state,
             )
         else:
-            self.shop_upgrade_selected_button.pack_forget()
+            self.shop_upgrade_selected_button.grid_remove()
         self.refresh_permanent_purchase_buttons()
 
     def lock_selected_shop_offer(self):

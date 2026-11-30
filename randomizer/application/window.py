@@ -795,12 +795,11 @@ class WindowController(GameModeNavigationController):
         wraplength = max(180, card_width - 22)
         for card in self.shop_mission_cards:
             for key in (
-                'name_label', 'detail_label', 'reward_label', 'effect_label'
+                'name_label', 'detail_label', 'difficulty_label', 'reward_label', 'effect_label'
             ):
                 card[key].configure(wraplength=wraplength)
-        self.shop_message_label.configure(wraplength=max(220, width - 140))
 
-        header_columns = 1 if logical_width < 520 else 3 if compact else len(self.shop_header_labels)
+        header_columns = 2 if logical_width < 520 else 3 if compact else len(self.shop_header_labels)
         for column in range(len(self.shop_header_labels)):
             self.shop_header_frame.columnconfigure(
                 column, weight=1 if column < header_columns else 0
