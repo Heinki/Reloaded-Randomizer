@@ -43,7 +43,7 @@ EVA_VOICES = ("Mission default", "Allies", "Soviets", "Yuri", "GDI", "Nod", "Ran
 
 
 class LauncherSettings(OptionDict):
-    """Legacy launcher-exported settings. New YAMLs use the options below."""
+    """Gameplay settings exported from the Randomizer launcher."""
 
     visibility = Visibility.none
     display_name = "Launcher Settings"
@@ -287,6 +287,30 @@ class ExcludedMissions(OptionSet):
     display_name = "Excluded Missions"
     valid_keys = frozenset(MISSION_DATA)
     default = frozenset()
+
+
+class ExcludedUnits(OptionSet):
+    """Unit and building IDs to exclude from access and unit-specific rewards."""
+
+    display_name = "Excluded Units and Buildings"
+
+
+class ExcludedPowers(OptionSet):
+    """Superweapon and aid-power IDs to exclude from power rewards and buffs."""
+
+    display_name = "Excluded Powers"
+
+
+class ExcludedUnitBuffs(OptionSet):
+    """Per-unit buff exclusions as UnitID:buff_type entries, such as E1:damage."""
+
+    display_name = "Excluded Unit Buffs"
+
+
+class ExcludedPowerBuffs(OptionSet):
+    """Per-power buff exclusions as PowerID:buff_type entries, such as IonCannonSpecial:recharge."""
+
+    display_name = "Excluded Power Buffs"
 
 
 class RandomizeUnitAccess(DefaultOnToggle):
@@ -545,6 +569,10 @@ class CncReloadedOptions(PerGameCommonOptions):
     include_operation_missions: IncludeOperationMissions
     prioritize_no_build_missions: PrioritizeNoBuildMissions
     excluded_missions: ExcludedMissions
+    excluded_units: ExcludedUnits
+    excluded_powers: ExcludedPowers
+    excluded_unit_buffs: ExcludedUnitBuffs
+    excluded_power_buffs: ExcludedPowerBuffs
     randomize_unit_access: RandomizeUnitAccess
     start_with_tier_one_units: StartWithTierOneUnits
     start_with_tier_one_defenses: StartWithTierOneDefenses
@@ -580,6 +608,9 @@ CNC_RELOADED_OPTION_GROUPS = [
         UnlockAllGridRewards, Difficulty, GameSpeed, PlayerColor, Rainbowizer,
         EvaVoice,
     ]),
+    OptionGroup("Advanced Pool", [
+        ExcludedUnits, ExcludedPowers, ExcludedUnitBuffs, ExcludedPowerBuffs,
+    ], start_collapsed=True),
     OptionGroup("Mission Pool", [
         IncludeNoBuildMissions, IncludeNoBuildProductionMissions,
         IncludeOperationMissions, PrioritizeNoBuildMissions, ExcludedMissions,
@@ -616,6 +647,18 @@ def _arsenal_rosters(flat):
     }
 
 
+def _buff_exclusions(entries):
+    exclusions = {}
+    for entry in sorted(map(str, entries)):
+        target, separator, buff_type = entry.partition(":")
+        target = target.strip().upper()
+        buff_type = buff_type.strip().lower()
+        if not separator or not target or not buff_type:
+            raise ValueError(f"Invalid buff exclusion {entry!r}. Expected ID:buff_type.")
+        exclusions.setdefault(target, set()).add(buff_type)
+    return {target: sorted(buff_types) for target, buff_types in exclusions.items()}
+
+
 def launcher_settings_from_options(options):
     """Translate option-creator fields into the launcher's nested settings."""
     generation = {
@@ -632,6 +675,14 @@ def launcher_settings_from_options(options):
         "include_operation_missions": bool(options.include_operation_missions.value),
         "prioritize_no_build_missions": bool(options.prioritize_no_build_missions.value),
         "excluded_mission_codes": sorted(options.excluded_missions.value),
+        "excluded_unit_access_ids": sorted(options.excluded_units.value),
+        "excluded_superweapon_ids": sorted(options.excluded_powers.value),
+        "excluded_unit_buff_types": _buff_exclusions(
+            options.excluded_unit_buffs.value
+        ),
+        "excluded_power_buff_types": _buff_exclusions(
+            options.excluded_power_buffs.value
+        ),
         "randomize_unit_access": bool(options.randomize_unit_access.value),
         "start_with_tier_one_units": bool(options.start_with_tier_one_units.value),
         "start_with_tier_one_defenses": bool(options.start_with_tier_one_defenses.value),

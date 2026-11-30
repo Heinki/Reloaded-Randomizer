@@ -300,7 +300,22 @@ class CncReloadedWorld(World):
         )
 
     def get_filler_item_name(self) -> str:
-        return "Conscript Access"
+        # Item links may request a replacement for the shared group. Only use
+        # rewards eligible for every recipient and mapped in their slot data.
+        group = self.multiworld.groups.get(self.player)
+        if group:
+            names = set(ITEM_DATA)
+            for player in group["players"]:
+                names.intersection_update(self.multiworld.worlds[player].run_manifest["item_pool"])
+        else:
+            names = self.run_manifest["item_pool"].keys() & ITEM_DATA.keys()
+        if "Starting Credits +1,000" in names:
+            return "Starting Credits +1,000"
+        return min(names, key=lambda name: (
+            ITEM_DATA[name]["classification_name"] == "trap",
+            not ITEM_DATA[name]["repeatable"],
+            name,
+        ))
 
     def fill_slot_data(self) -> dict:
         locations = {}
