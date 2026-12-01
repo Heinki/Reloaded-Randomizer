@@ -9,6 +9,7 @@ from randomizer.rewards.catalogue import (
     canonical_rewards,
     effective_buff_count,
     linked_buff_variant_ids,
+    movement_speed_ceiling,
 )
 from randomizer.rewards.rules import buffs_with_unlocked_access
 
@@ -154,6 +155,18 @@ def _unit_fields_are_effective(
         return False
     if buff_type == 'cost':
         return actual < base
+    if buff_type == 'speed':
+        base_jumpjet_speed = _numeric(base_values.get('jumpjetspeed'))
+        ceiling = movement_speed_ceiling(target)
+        if (
+            base_jumpjet_speed is not None and ceiling is not None
+            and 0 < base_jumpjet_speed < ceiling
+        ):
+            jumpjet_speed = _numeric(lowered.get('jumpjetspeed'))
+            return (
+                jumpjet_speed is not None and jumpjet_speed > base_jumpjet_speed
+                and actual >= base
+            )
     return actual > base
 
 

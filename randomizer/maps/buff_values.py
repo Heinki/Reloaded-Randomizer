@@ -245,7 +245,16 @@ def apply_unit_buff_value(values, target, buff_type, count):
         base = parse_float(values.get(existing_key), 1.0)
         values[existing_key] = format_multiplier(base * multiplier)
     elif buff_type == 'speed':
+        _remove_case_insensitive(values, 'Speed')
         values['Speed'] = str(capped_movement_speed(target, count))
+        # The jumpjet locomotor reads a separate speed, including on
+        # vehicle-registered aircraft such as the Kirov.
+        jumpjet_speed = target.get('jumpjet_speed')
+        if jumpjet_speed is not None and jumpjet_speed > 0:
+            _remove_case_insensitive(values, 'JumpjetSpeed')
+            values['JumpjetSpeed'] = str(capped_movement_speed(
+                dict(target, speed=jumpjet_speed), count
+            ))
     elif buff_type == 'armor':
         multiplier = stacking_multiplier('armor', count)
         current_strength = resolved_safe_strength(target, values)

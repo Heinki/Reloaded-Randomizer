@@ -295,12 +295,16 @@ def run_reward_price(
         base_price = _unit_target_price(
             config, entry.target_id, 'run_buff'
         )
+        # Lower-tier increments remain discountable. Tier 3 retains its
+        # minimum one-Ore step per three stacks.
         if entry.tier == 'tier_1':
-            stack_surcharge = current_stacks
+            base_price += current_stacks
         elif entry.tier == 'tier_2':
-            stack_surcharge = current_stacks // 2
-        else:
+            base_price += current_stacks // 2
+        elif entry.tier == 'tier_3':
             stack_surcharge = current_stacks // 3
+        else:
+            raise ValueError(f'Unknown Shop Mode unit tier: {entry.tier!r}')
     elif entry.reward_type is ShopRewardType.POWER_ACCESS:
         base_price = _power_target_price(
             config, entry.target_id, 'run_access'

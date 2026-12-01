@@ -17,6 +17,7 @@ from randomizer.shop.active import (
     active_shop_power_ids,
     active_shop_rewards,
     active_shop_tech_ids,
+    run_reward_price_stacks,
 )
 from randomizer.shop.catalogue import (
     canonical_reward_for_id,
@@ -671,7 +672,7 @@ class ShopPolishController(ShopArchipelagoController):
         )
         return run_reward_price(
             entry,
-            current_stacks=current_stacks,
+            current_stacks=run_reward_price_stacks(run, entry, current_stacks),
             shop_discount_level=self.shop_profile.upgrade_level('shop_discount'),
             modifiers=run.modifiers,
             specialization=run.reward_settings.get(

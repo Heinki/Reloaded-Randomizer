@@ -19,6 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from randomizer.config.static import load_static_config
 from randomizer.content.ammo import has_upgradeable_ammo
 from randomizer.content.inventory import read_rules_sections, deferred_cabal_type_ids
+from randomizer.rewards.reloaded_definitions import MANDATORY_EXCLUDED_BUFF_TYPE_IDS
 
 
 CATALOGUE_PATH = (
@@ -83,7 +84,10 @@ def review_document(document):
         if unit_id not in approved_ids:
             continue
         candidates = set(target.get('candidate_buff_types') or ())
-        approved = candidates.intersection(ACTIVE_BUFF_TYPES)
+        approved = {
+            buff_type for buff_type in candidates.intersection(ACTIVE_BUFF_TYPES)
+            if unit_id not in MANDATORY_EXCLUDED_BUFF_TYPE_IDS.get(buff_type, ())
+        }
         stats = target.get('stats') or {}
         if not has_upgradeable_ammo(stats.get('ammo')):
             approved.discard('ammo')

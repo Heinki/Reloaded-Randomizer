@@ -32,6 +32,10 @@ _RULES, _RULES_SOURCE = read_rules_sections()
 _RULE_NAMES = {str(name).upper(): name for name in _RULES}
 DEFERRED_TECH_IDS = deferred_cabal_type_ids(_RULES)
 
+# Vertical bombs fall where they are released. Longer range can make a
+# Kirov drop on the approach instead of closing over its target.
+MANDATORY_EXCLUDED_BUFF_TYPE_IDS = {'range': frozenset({'ZEP'})}
+
 # These buildings only expose powers already granted directly by Randomizer,
 # or support another redundant provider in this set. Keep them out of access
 # and buff catalogues so one effect cannot appear as two rewards.
@@ -245,6 +249,10 @@ for _category, _record in _records():
     )
     if not has_upgradeable_ammo(_target.get('ammo')):
         _approved_types.discard('ammo')
+    _approved_types = {
+        buff_type for buff_type in _approved_types
+        if _unit_id not in MANDATORY_EXCLUDED_BUFF_TYPE_IDS.get(buff_type, ())
+    }
     _target['allowed_buff_types'] = sorted(_approved_types)
     BUFF_TARGETS[_unit_id] = _target
 
@@ -825,7 +833,6 @@ EXISTING_OPEN_TOPPED_IDS = frozenset()
 TRANSPORT_GUNNER_IDS = frozenset()
 TRANSPORT_OPEN_TOPPED_BLOCKED_IDS = frozenset()
 SUICIDE_RANGE_EXCLUDED_UNIT_IDS = frozenset()
-MANDATORY_EXCLUDED_BUFF_TYPE_IDS = {}
 _UNIT_POLICY_CONFIG = {'ammo_display_labels': {}}
 
 
@@ -1011,6 +1018,15 @@ REWARD_POOL = (
     + ENEMY_REWARD_POOL
 )
 REWARD_BY_NAME = {reward['name']: reward for reward in REWARD_POOL}
+# Existing saves and Archipelago rooms may still grant this published item.
+REWARD_BY_NAME['Kirov Airship Optics I'] = {
+    'name': 'Kirov Airship Optics I',
+    'description': 'Retired so the Kirov closes over its target before bombing.',
+    'rules': {},
+    'factions': ['Soviets'],
+    'kind': 'retired',
+    'retired_reward': True,
+}
 
 # Old profiles and received items can contain names without their old rules.
 # Retire deferred identities by their source/review labels so saved unlocks

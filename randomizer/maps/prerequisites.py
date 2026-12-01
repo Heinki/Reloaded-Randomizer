@@ -7,21 +7,19 @@ from randomizer.core.collections import comma_items, unique_in_order
 from randomizer.maps.ini import all_section_value_maps
 
 
-def negative_prerequisite_safety_rules(lines, installed_sections):
-    """Repair negative prerequisites that Reloaded's AI misindexes.
+def prerequisite_index_safety_rules(lines, installed_sections):
+    """Keep Reloaded's AI from interpreting TechnoType indices as buildings.
 
-    The custom Phobos parser uses TechnoTypeClass::FindIndex for negative
-    prerequisites, but HouseExt::PrerequisitesMet indexes BuildingTypes with
-    the result. Vehicle self-references such as MOBWARG therefore can crash
-    AI team selection. Map-added buildings also have combined-array indices
-    beyond BuildingTypes. Wrap these in singleton generic groups: Ares keeps
-    the exact gate, while Phobos either resolves a building-index group or
-    ignores a map-only group it has not loaded. Such buildings are private
-    player gates, not prerequisites for native AI production.
+    Reloaded's Phobos reads each explicit prerequisite with the TechnoType
+    registry, then checks it against the BuildingType registry. Map-added
+    buildings can have indices beyond that registry. Use singleton generic
+    groups, whose members Phobos resolves as BuildingType indices. Ares
+    still sees the same exact building requirement, including for each term
+    of an alternate prerequisite list.
 
-    Ares already ignores non-building references, so remove those without
-    changing its production behavior or authored BuildLimit. Run last so
-    generated clones and gates are included.
+    Ares already ignores non-building negative prerequisites, such as
+    vehicle self-references. Remove those as well. Run after building clones
+    and their prerequisite paths are finalized.
     """
     effective = {}
     for source in (installed_sections, all_section_value_maps(lines)):
@@ -39,7 +37,8 @@ def negative_prerequisite_safety_rules(lines, installed_sections):
         if str(name).casefold() == 'buildingtypes'
         for identifier in values.values()
     }
-    generics = set(effective.get('GENERICPREREQUISITES', {}))
+    generic_values = effective.get('GENERICPREREQUISITES', {})
+    generics = set(generic_values)
     generics.update(('power', 'factory', 'barracks', 'radar', 'tech', 'proc'))
     techno_ids = {
         str(identifier)
@@ -51,28 +50,39 @@ def negative_prerequisite_safety_rules(lines, installed_sections):
     rules, repaired = {}, {}
     for identifier in sorted(techno_ids):
         values = effective.get(identifier.upper(), {})
-        prerequisites = comma_items(values.get('prerequisite.negative', ''))
-        safe, changes = [], []
-        for item in prerequisites:
-            if item.upper() in map_buildings:
-                digest = hashlib.sha256(item.upper().encode('utf-8')).hexdigest()[:16]
-                group = 'RLRNEG' + digest
-                # Never reuse an unrelated installed/map group or TechnoType.
-                existing = effective.get('GENERICPREREQUISITES', {}).get(group.lower())
-                if (group.upper() in techno_names
-                        or (existing is not None and str(existing).upper() != item.upper())):
-                    raise ValueError(f'Negative prerequisite safety group collision: {group}')
-                rules.setdefault('GenericPrerequisites', {})[group] = item
-                safe.append(group)
-                changes.append(f'{item} via {group}')
-            elif (item.upper() in buildings or item.lower() in generics
-                  or item.lower() in {'none', '<none>'}):
-                safe.append(item)
-            else:
-                changes.append(f'{item} (removed)')
-        if changes:
-            rules[identifier] = {'Prerequisite.Negative': ','.join(safe)}
-            repaired[identifier] = changes
+        for field, value in values.items():
+            negative = field == 'prerequisite.negative'
+            alternate = field.removeprefix('prerequisite.list')
+            if field != 'prerequisite' and not negative and not (
+                field.startswith('prerequisite.list') and alternate.isdecimal()
+            ):
+                continue
+            prerequisites = comma_items(value)
+            safe, changes = [], []
+            for item in prerequisites:
+                building_id = item.upper()
+                if building_id in map_buildings:
+                    digest = hashlib.sha256(building_id.encode('utf-8')).hexdigest()[:16]
+                    group = 'RLRREQ' + digest
+                    existing = generic_values.get(group.lower())
+                    if group.upper() in techno_names or (
+                        existing is not None and str(existing).upper() != building_id
+                    ):
+                        raise ValueError(f'Prerequisite safety group collision: {group}')
+                    rules.setdefault('GenericPrerequisites', {})[group] = item
+                    safe.append(group)
+                    changes.append(f'{item} via {group}')
+                elif not negative or building_id in buildings or (
+                    item.lower() in generics or item.lower() in {'none', '<none>'}
+                ):
+                    safe.append(item)
+                else:
+                    changes.append(f'{item} (removed)')
+            if changes:
+                rules.setdefault(identifier, {})[field] = ','.join(safe)
+                repaired.setdefault(identifier, []).extend(
+                    f'{field} {change}' for change in changes
+                )
     return rules, repaired
 
 

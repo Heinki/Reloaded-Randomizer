@@ -4139,6 +4139,13 @@
     "required_access_rules": {},
     "techno_base_rules": {},
     "map_section_rules": {
+      "NOD03B_TS": {
+        "Tags": {
+          "079A2200": "0,Kill Invaders 1,0839E250",
+          "08367A40": "0,Kill Invaders 2 1,08367BA0",
+          "08367C40": "0,Kill Invaders 2 1,082E3950"
+        }
+      },
       "SOV06": {
         "Actions": {
           "05E81BEC": "0",

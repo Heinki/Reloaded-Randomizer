@@ -20243,7 +20243,6 @@
             "damage",
             "health",
             "production",
-            "range",
             "reload",
             "self_healing_cap",
             "self_healing_rate",
@@ -20252,7 +20251,9 @@
             "speed",
             "veteran"
           ],
-          "excluded_buff_types": [],
+          "excluded_buff_types": [
+            "range"
+          ],
           "flags": [],
           "notes": "Approved for isolated player-production clones after the Reloaded content-path review. Native starting-unit edits remain guarded by opponent ownership and shared-weapon safety checks."
         }

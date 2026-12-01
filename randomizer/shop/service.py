@@ -8,6 +8,7 @@ from .active import (
     active_shop_reward_ids,
     active_shop_rewards,
     active_shop_tech_ids,
+    run_reward_price_stacks,
 )
 from .archipelago_purchases import (
     commit_archipelago_purchase,
@@ -294,7 +295,7 @@ class ShopProgressionService:
         )
         price = 0 if use_free_token else run_reward_price(
             entry,
-            current_stacks=stacks,
+            current_stacks=run_reward_price_stacks(run, entry, stacks),
             shop_discount_level=profile.upgrade_level('shop_discount'),
             modifiers=run.modifiers,
             specialization=run.reward_settings.get(

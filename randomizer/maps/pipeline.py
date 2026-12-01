@@ -25,7 +25,7 @@ from randomizer.maps.miner_buffs import (
     upgrade_starting_player_miners, validate_refinery_miner_isolation,
 )
 from randomizer.maps.prerequisites import (
-    negative_prerequisite_safety_rules, player_building_prerequisite_rules,
+    prerequisite_index_safety_rules, player_building_prerequisite_rules,
     prerequisite_override_rules,
 )
 from randomizer.missions.required_access import mission_required_access_rules
@@ -3545,13 +3545,13 @@ def prepare_hooked_map(self, mission, extra_rules=None):
                 error=report_line.startswith('WARNING:'),
             )
 
-    prerequisite_safety_rules, repaired_prerequisites = negative_prerequisite_safety_rules(
+    prerequisite_safety_rules, repaired_prerequisites = prerequisite_index_safety_rules(
         lines, installed_rule_sections,
     )
     if prerequisite_safety_rules:
         merge_ini_section_values(lines, prerequisite_safety_rules)
         self.append_log(
-            'Prepared safe negative building prerequisites before AI team selection: '
+            'Prepared safe building prerequisites before AI team selection: '
             + '; '.join(f'{identifier}: {", ".join(items)}'
                         for identifier, items in repaired_prerequisites.items())
             + '.'

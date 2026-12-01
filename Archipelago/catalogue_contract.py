@@ -41,11 +41,12 @@ def _canonical_json(value):
     )
 
 
-# This published catalogue has identical item/mission semantics and IDs. Its
-# checksum included release metadata, which is excluded from new checksums.
+# Previously published rooms keep their signed item and mission mappings.
+# Removed Kirov optics resolve to a retired reward in the launcher.
 BACKWARD_COMPATIBLE_CATALOGUE_CHECKSUMS = frozenset({
     '0053e46817c9e2f6d952b803d9cb9784da2bb2fde3f9e72a211a057b20ad827d',
     '5085010ae3c4c120fad7de5925a282939c9412a7c8e0e46c7825fe6d073379c9',
+    '53fee8c48b07885b7836935ce60916eaafd4c2fe4844c2c89cc27b04d2d9ce44',
 })
 
 

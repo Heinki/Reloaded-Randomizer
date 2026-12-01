@@ -188,6 +188,16 @@ def active_shop_rewards(run):
     return tuple(canonical_reward_for_id(reward_id) for reward_id in reward_ids)
 
 
+def run_reward_price_stacks(run, entry, active_stacks):
+    """Price unit upgrades from purchases made with this run's budget."""
+    if entry.reward_type is not ShopRewardType.UNIT_BUFF:
+        return active_stacks
+    return sum(
+        buff.stacks for buff in run.run_buffs
+        if canonical_reward_for_id(buff.reward_id).get('name') == entry.reward_id
+    )
+
+
 def permanent_buff_snapshot(
     profile,
     *,

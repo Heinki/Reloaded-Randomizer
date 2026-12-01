@@ -756,10 +756,10 @@ def build_map(game_root, run, rules, *, preloads=None):
     from .wave_pool import apply_wave_pool
     apply_wave_pool(writer, plan, rules, overrides, marker_teams, finished, wave_clock=wave_clock,
                     reserved_types=reserved_enemy_types)
-    from randomizer.maps.prerequisites import negative_prerequisite_safety_rules
+    from randomizer.maps.prerequisites import prerequisite_index_safety_rules
     safety_lines = IniLines(list(writer.lines))
     merge_ini_section_values(safety_lines, writer.sections)
-    safety_rules, _ = negative_prerequisite_safety_rules(safety_lines, rules)
+    safety_rules, _ = prerequisite_index_safety_rules(safety_lines, rules)
     for section, values in safety_rules.items():
         writer.sections.setdefault(section, {}).update(values)
         if preloads is not None:
