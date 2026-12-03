@@ -4136,7 +4136,13 @@
       "YUR04": ["PCV", "YACNST"]
     },
     "objective_clone_event_refs": {},
-    "required_access_rules": {},
+    "required_access_rules": {
+      "ALL07": {
+        "NARADR": {
+          "TechLevel": "3"
+        }
+      }
+    },
     "techno_base_rules": {},
     "map_section_rules": {
       "NOD03B_TS": {
