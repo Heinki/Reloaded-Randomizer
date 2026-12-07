@@ -4145,6 +4145,20 @@
     },
     "techno_base_rules": {},
     "map_section_rules": {
+      "ALL02_RA2": {
+        "Triggers": {
+          "0A30803C": "Americans,0A3876DC,Tanya Shot,0,1,1,1,0"
+        },
+        "Tags": {
+          "0971A83C": "2,Txt - Tanya Shot,0A30803C"
+        },
+        "Events": {
+          "0A3876DC": "1,29,0,0"
+        },
+        "Actions": {
+          "0A30803C": "2,11,4,MISSION:ALL02g,0,0,0,0,A,54,2,0A30803C,0,0,0,0,A"
+        }
+      },
       "NOD03B_TS": {
         "Tags": {
           "079A2200": "0,Kill Invaders 1,0839E250",
