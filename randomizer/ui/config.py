@@ -1,8 +1,9 @@
 """Typed UI choices and palettes loaded from editable configuration."""
 
 from randomizer.config.static import load_static_config
-from randomizer.config.game_profile import FACTION_ORDER
-from randomizer.config.game_profile import CAMPAIGN_FILTER_SPECS
+from randomizer.config.game_profile import (
+    CAMPAIGN_FILTER_SPECS, FACTION_ORDER, SHARED_TECH_GROUP,
+)
 
 
 _UI_CONFIG = load_static_config('ui.json')
@@ -37,6 +38,6 @@ REWARDS_PER_CHECK_MESSAGE_THRESHOLDS = tuple(
 )
 
 FACTION_TILE_COLORS = dict(_UI_CONFIG['faction_tile_colors'])
-UNLOCK_DASHBOARD_FACTIONS = tuple(FACTION_ORDER)
+UNLOCK_DASHBOARD_FACTIONS = (*FACTION_ORDER, SHARED_TECH_GROUP)
 LIGHT_UI_PALETTE = dict(_UI_CONFIG['light_palette'])
 DARK_UI_PALETTE = dict(_UI_CONFIG['dark_palette'])

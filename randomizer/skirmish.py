@@ -430,6 +430,10 @@ def _ra2_rewards(rows, rewards, settings, country, randomized):
     ))
     safety_rules, _ = prerequisite_index_safety_rules(lines, installed)
     merge_ini_section_values(lines, safety_rules)
+    from randomizer.maps.deferred_cabal import deferred_cabal_production_rules
+    merge_ini_section_values(lines, deferred_cabal_production_rules(
+        installed, all_section_value_maps_preserve(lines),
+    ))
     rows = all_section_value_maps_preserve(lines)
     if authored_houses is None:
         rows.pop('Houses', None)

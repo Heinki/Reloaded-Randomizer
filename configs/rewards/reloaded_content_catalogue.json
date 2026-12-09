@@ -3178,6 +3178,7 @@
           },
           {
             "id": "CCOMAND",
+            "display_faction": "Allies",
             "name": "Chrono Commando",
             "ui_name": "Name:CCOMAND",
             "image": "CCOMAND",
@@ -3274,6 +3275,7 @@
           },
           {
             "id": "PTROOP",
+            "display_faction": "Yuri",
             "name": "Psi-Commando (Psi-Corp Trooper)",
             "ui_name": "Name:PCOMMANDO",
             "image": "PTROOP",
@@ -3370,6 +3372,7 @@
           },
           {
             "id": "CIVAN",
+            "display_faction": "Soviets",
             "name": "Chrono Ivan",
             "ui_name": "Name:CIVAN",
             "image": "CIVAN",
@@ -9955,6 +9958,7 @@
           },
           {
             "id": "MIST2",
+            "display_faction": "Soviets",
             "name": "Double V3 Launcher",
             "ui_name": "Name:MIST2",
             "image": "MIST2",
@@ -10052,6 +10056,7 @@
           },
           {
             "id": "CHRP",
+            "display_faction": "Allies",
             "name": "Chrono Prison",
             "ui_name": "Name:CHRP",
             "image": "CHRP",
@@ -10149,6 +10154,7 @@
           },
           {
             "id": "MAMU_ST",
+            "display_faction": "GDI",
             "name": "Mammoth Tank (TD)",
             "ui_name": "Name:MAMU",
             "image": "MAMU",
@@ -10336,6 +10342,7 @@
           },
           {
             "id": "RA1MAMU_ST",
+            "display_faction": "Soviets",
             "name": "Mammoth Tank (RA1)",
             "ui_name": "Name:MAMU",
             "image": "RA1MAMU",
@@ -10537,6 +10544,7 @@
           },
           {
             "id": "SCORP4",
+            "display_faction": "Nod",
             "name": "Laser Scorpion Tank",
             "ui_name": "Name:SCORP4",
             "image": "SCORP4",
@@ -10632,6 +10640,7 @@
           },
           {
             "id": "GUARDIAN",
+            "display_faction": "Allies",
             "name": "Guardian Tank (RA3)",
             "ui_name": "Name:GUARDIAN",
             "image": "GUARDIAN",
@@ -13433,6 +13442,7 @@
           },
           {
             "id": "OLDORCA",
+            "display_faction": "GDI",
             "name": "Orca",
             "ui_name": "Name:OLDORCA",
             "image": "OLDORCA",
@@ -13565,6 +13575,7 @@
           },
           {
             "id": "FORTRESS",
+            "display_faction": "Allies",
             "name": "Stealth Bomber",
             "ui_name": "name:FORTRESSB",
             "image": "FORTRESS",
@@ -22221,6 +22232,7 @@
         },
         {
           "id": "GTGCAN",
+          "display_faction": "Allies",
           "name": "Allied Grand Cannon",
           "ui_name": "Name:GTGCAN",
           "image": "GTGCAN",
@@ -22313,6 +22325,7 @@
         },
         {
           "id": "GAGUARDT_ST",
+          "display_faction": "GDI",
           "name": "Guard Tower",
           "ui_name": "Name:GAGUARDT",
           "image": "GAGUARDT",

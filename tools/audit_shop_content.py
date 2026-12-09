@@ -19,7 +19,9 @@ from randomizer.config.static import load_static_config
 from randomizer.content.inventory import (
     read_rules_sections, rules_fingerprint, deferred_cabal_type_ids,
 )
-from randomizer.rewards.catalogue import ALWAYS_AVAILABLE_TECH_IDS, REWARD_POOL, BUFF_TARGETS
+from randomizer.rewards.catalogue import (
+    ALWAYS_AVAILABLE_TECH_IDS, REWARD_POOL, BUFF_TARGETS, unit_display_faction,
+)
 from randomizer.rewards.reloaded_roster import APPROVED_CLONE_SOURCE_IDS
 from randomizer.content.variants import (
     CONSOLIDATED_UNIT_FACTIONS, REDUNDANT_UNIT_VARIANTS,
@@ -101,6 +103,7 @@ def audit(*, assets=False):
             units.append({
                 'id': unit, 'name': native.get('Name', unit), 'category': category,
                 'tech_level': native.get('TechLevel'), 'status': status,
+                'display_faction': unit_display_faction(unit) if unit.upper() in BUFF_TARGETS else None,
                 'prerequisite': native.get('Prerequisite', ''),
                 'built_at': native.get('BuiltAt', ''),
                 'reviews': record.get('reviews', {}),

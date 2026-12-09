@@ -7,7 +7,7 @@ part of the runtime catalogue.
 """
 
 from randomizer.config.static import load_static_config
-from randomizer.config.game_profile import CONTENT_FACTIONS
+from randomizer.config.game_profile import CONTENT_FACTIONS, SHARED_TECH_GROUP
 from randomizer.config.tuning import BUFF_EFFECTS, PSI_WAVE_WEAPON_IDS, REWARD_PLANNING
 from randomizer.content.ammo import UNLIMITED_AMMO_THRESHOLD, has_upgradeable_ammo
 from randomizer.content.healing import self_healing_metadata
@@ -239,6 +239,8 @@ for _category, _record in _records():
         'weapons': _weapons,
         'allowed_buff_types': [],
     }
+    if 'display_faction' in _record:
+        _target['display_faction'] = _record['display_faction']
     _target.update(self_healing_metadata(
         _native, _runtime_category, _number(_RULES.get('General', {}), 'RepairRate')
     ))
@@ -982,6 +984,17 @@ def unit_display_label(unit_id):
     return target.get('display_label') or target.get('label', str(unit_id or 'Unknown unit'))
 
 
+def unit_display_faction(unit_id):
+    """Return the unit's roster group without changing its reward eligibility."""
+    target = BUFF_TARGETS.get(str(unit_id or '').upper(), {})
+    if target.get('display_faction'):
+        return target['display_faction']
+    factions = target.get('factions') or ()
+    if len(factions) == 1:
+        return factions[0]
+    return SHARED_TECH_GROUP if factions else 'Other'
+
+
 MOVEMENT_SPEED_SAFE_CEILINGS = {
     str(category): int(value)
     for category, value in BUFF_EFFECTS['movement_speed']['safe_ceilings'].items()
@@ -1110,7 +1123,7 @@ def _consolidate_unit_variants():
         native_access = access_by_unit[root]
         variant_access = access_by_unit[variant]
         target = BUFF_TARGETS[root]
-        target.setdefault('display_faction', target['factions'][0])
+        target.setdefault('display_faction', unit_display_faction(root))
         factions = set(CONSOLIDATED_UNIT_FACTIONS.get(
             root, set(target['factions']) | set(BUFF_TARGETS[variant]['factions'])
         ))

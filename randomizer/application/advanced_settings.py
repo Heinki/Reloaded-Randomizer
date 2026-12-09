@@ -33,7 +33,7 @@ from ._dependencies import (
     mission_matches_campaign_filter,
     unit_display_label,
 )
-from randomizer.config.game_profile import OBJECTIVE_REWARDS_READY
+from randomizer.config.game_profile import OBJECTIVE_REWARDS_READY, SHARED_TECH_GROUP
 
 from tkinter import ttk
 
@@ -139,7 +139,7 @@ class AdvancedSettingsController:
     def advanced_faction_rank():
         return {
             faction: index for index, faction in enumerate(
-                (*FACTION_ORDER, 'Neutral', 'Other')
+                (*FACTION_ORDER, SHARED_TECH_GROUP, 'Neutral', 'Other')
             )
         }
 
@@ -147,14 +147,19 @@ class AdvancedSettingsController:
         variable = getattr(self, 'advanced_pool_search_vars', {}).get(pool_key)
         return matches_search(variable.get() if variable is not None else '', *values)
 
+    @staticmethod
+    def advanced_pool_faction_matches(pool_key, entry, faction):
+        display_faction = (entry.get('faction'),)
+        factions = display_faction if pool_key == 'units' else entry.get('factions') or display_faction
+        return faction in ('all', '') or faction in factions
+
     def advanced_pool_view_matches(self, pool_key, entry):
         groups = self.advanced_pool_group_vars[pool_key]
         if pool_key == 'missions':
             campaign = groups['campaign'].get()
             return self.advanced_mission_matches_campaign(entry, campaign)
         faction, category = groups['faction'].get(), groups['category'].get()
-        factions = entry.get('factions') or (entry.get('faction'),)
-        return ((faction in ('all', '') or faction in factions)
+        return (self.advanced_pool_faction_matches(pool_key, entry, faction)
                 and (category in ('all', '') or category == entry.get('category')))
 
     def advanced_mission_matches_campaign(self, entry, campaign):
@@ -177,7 +182,8 @@ class AdvancedSettingsController:
         mission = entry.get('mission', {})
         return self.advanced_search_matches(
             pool_key, entry['id'], entry.get('label'), entry.get('faction'),
-            entry.get('factions'), entry.get('category'), entry.get('campaign'),
+            entry.get('factions') if pool_key == 'powers' else None,
+            entry.get('category'), entry.get('campaign'),
             mission.get('side'), mission.get('scenario'), mission.get('operation'),
             entry.get('reward', {}).get('description'),
         )
@@ -266,7 +272,6 @@ class AdvancedSettingsController:
         for reward in REWARD_POOL:
             if reward.get('kind') in {'buff', 'superweapon'}:
                 continue
-            factions = tuple(reward.get('factions') or ('Other',))
             for unit_id in tech_ids_for_rewards([reward]):
                 linked_ids = linked_buff_variant_ids(unit_id)
                 unit_id = next(
@@ -286,7 +291,8 @@ class AdvancedSettingsController:
                 entry = entries.setdefault(unit_id, {
                     'id': unit_id,
                     'label': unit_display_label(unit_id),
-                    'faction': factions[0],
+                    'faction': self.unit_faction(unit_id),
+                    'factions': tuple(target['factions']),
                     'category': target.get('category'),
                     'special_reward': False,
                 })
@@ -321,6 +327,7 @@ class AdvancedSettingsController:
                 'id': unit_id,
                 'label': unit_display_label(unit_id),
                 'faction': self.unit_faction(unit_id),
+                'factions': tuple(target['factions']),
                 'buff_types': set(),
             })
             entry['buff_types'].add(str(reward.get('buff_type') or ''))
@@ -354,21 +361,7 @@ class AdvancedSettingsController:
             )
         ):
             return False
-        selected_campaign = self.campaign_var.get()
-        if self.reward_mode_var.get() == ARSENAL_MODE:
-            selected_factions = {
-                faction for faction, variable in self.arsenal_faction_vars.items()
-                if variable.get()
-            }
-            return (
-                entry.get('faction') == 'Neutral'
-                or entry.get('faction') in selected_factions
-            )
-        return (
-            entry.get('faction') == 'Neutral'
-            or entry.get('faction')
-            in campaign_filter_factions(selected_campaign)
-        )
+        return self.advanced_pool_entry_is_visible(entry, 'unit_buffs')
 
     def draw_advanced_buff_unit_card(self, parent, row, column, entry, photo=None):
         unit_id = entry['id']
@@ -1098,7 +1091,7 @@ class AdvancedSettingsController:
             }
         factions = {entry.get('faction') for entry in entries}
         choices = []
-        for faction in (*FACTION_ORDER, 'Neutral', 'Other'):
+        for faction in self.advanced_faction_rank():
             if faction not in factions:
                 continue
             label = 'Allied' if faction == 'Allies' else faction
@@ -1215,7 +1208,7 @@ class AdvancedSettingsController:
             for entry in entries
             if self.advanced_pool_entry_is_visible(entry, pool_key)
             and self.advanced_pool_search_entry(pool_key, entry)
-            and (faction == 'all' or faction in (entry.get('factions') or (entry.get('faction'),)))
+            and self.advanced_pool_faction_matches(pool_key, entry, faction)
             and (
                 category == 'all'
                 or entry.get('category') == category

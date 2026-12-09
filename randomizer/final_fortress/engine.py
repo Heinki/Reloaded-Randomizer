@@ -734,6 +734,11 @@ def build_map(game_root, run, rules, *, preloads=None):
     )
     for section, values in targeting_rules.items():
         writer.sections.setdefault(section, {}).update(values)
+    from randomizer.maps.deferred_cabal import deferred_cabal_production_rules
+    for section, values in deferred_cabal_production_rules(
+            rules, all_section_value_maps_preserve(writer.lines), writer.sections,
+    ).items():
+        writer.sections.setdefault(section, {}).update(values)
     if preloads is not None:
         map_only = {'Structures', 'Units', 'Infantry', 'Aircraft', 'Triggers', 'Tags', 'Events',
                     'Actions', 'VariableNames', 'CellTags', 'Waypoints', 'TaskForces', 'TeamTypes',

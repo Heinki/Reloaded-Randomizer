@@ -3,6 +3,7 @@
 from randomizer.core.collections import unique_in_order
 from randomizer.ui.cameos import installed_rules_registry
 from randomizer.maps.assets import deploy_superweapon_sidebar_assets
+from randomizer.maps.deferred_cabal import deferred_cabal_production_rules
 from randomizer.maps.ini import (
     IniLines,
     all_section_value_maps,
@@ -3567,6 +3568,13 @@ def prepare_hooked_map(self, mission, extra_rules=None):
         for trigger_id in section_value_map_preserve(lines, 'Triggers')
         if str(trigger_id).casefold() not in authored_trigger_ids
     ))
+    identity_validation = validate_authored_identity_contract(
+        identity_contract, lines,
+        allowed_positioned_replacements=starting_miner_replacements,
+    )
+    merge_ini_section_values(lines, deferred_cabal_production_rules(
+        installed_rule_sections, all_section_value_maps(lines),
+    ))
     packed_sections = {
         'PreviewPack', 'IsoMapPack5', 'OverlayPack', 'OverlayDataPack',
     }
@@ -3591,10 +3599,6 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             + '; '.join(overlong_lines[:8])
         )
 
-    identity_validation = validate_authored_identity_contract(
-        identity_contract, lines,
-        allowed_positioned_replacements=starting_miner_replacements,
-    )
     self.append_log(
         'Validated authored identity preservation: '
         f'{identity_validation["protected_type_count"]} type(s), '

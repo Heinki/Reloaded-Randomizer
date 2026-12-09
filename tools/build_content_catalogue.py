@@ -360,14 +360,16 @@ def preserve_reviews(document):
         (faction, key): review
         for faction, key, _record, review in _iter_records(existing)
     }
-    labels = {
-        key: record['reward_label']
-        for _faction, key, record, _review in _iter_records(existing)
-        if record.get('reward_label')
-    }
-    for faction, key, _record, review in _iter_records(document):
-        if key in labels:
-            _record['reward_label'] = labels[key]
+    presentation = {}
+    for _faction, key, record, _review in _iter_records(existing):
+        reviewed_fields = {
+            field: record[field] for field in ('reward_label', 'display_faction')
+            if field in record
+        }
+        if reviewed_fields:
+            presentation[key] = reviewed_fields
+    for faction, key, record, review in _iter_records(document):
+        record.update(presentation.get(key, {}))
         previous = existing_records.get((faction, key), {})
         # A corrected extractor can change hazard flags without changing the
         # installed rules. Re-review those decisions instead of preserving an

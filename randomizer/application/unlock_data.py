@@ -2,8 +2,9 @@
 
 from randomizer.rewards.display import inherited_unit_buff_rewards
 from randomizer.rewards.reloaded_definitions import (
-    NATIVE_POWER_INFORMATION, shared_unit_buff_ids,
+    NATIVE_POWER_INFORMATION, shared_unit_buff_ids, unit_display_faction,
 )
+from randomizer.ui.config import UNLOCK_DASHBOARD_FACTIONS
 from randomizer.config.tuning import mission_assistance_stack_count
 from randomizer.rewards.power_buff_definitions import (
     power_payload_buff_unit_ids,
@@ -61,10 +62,7 @@ class UnlockDataController:
         return unit_display_label(tech_id)
 
     def unit_faction(self, tech_id):
-        factions = BUFF_TARGETS.get(tech_id, {}).get('factions') or []
-        if len(factions) == 1:
-            return factions[0]
-        return 'Global' if factions else 'Other'
+        return unit_display_faction(tech_id)
 
     def unit_faction_sort_key(self, tech_id):
         faction = self.unit_faction(tech_id)
@@ -732,12 +730,8 @@ class UnlockDataController:
             category = target.get('category')
             if category not in category_labels:
                 continue
-            factions = list(target.get('factions') or [])
-            display_faction = target.get('display_faction') or next(
-                (faction for faction in factions if faction in (*FACTION_ORDER, 'Neutral')),
-                None,
-            )
-            if display_faction not in (*FACTION_ORDER, 'Neutral'):
+            display_faction = self.unit_faction(unit_id)
+            if display_faction not in (*UNLOCK_DASHBOARD_FACTIONS, 'Neutral'):
                 continue
             key = f'unit:{unit_id}'
             source_data = sources.get(

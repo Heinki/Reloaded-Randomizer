@@ -1,5 +1,8 @@
 """Manual Starting Unlocks catalogue, selection, and navigation."""
 
+from randomizer.config.game_profile import SHARED_TECH_GROUP
+from randomizer.rewards.reloaded_definitions import unit_display_faction
+
 from ._dependencies import (
     ARSENAL_MODE,
     BUFF_TARGETS,
@@ -73,12 +76,19 @@ class StartingUnlocksController(StartingUnlocks):
                 continue
             seen.add(name)
             factions = tuple(reward.get('factions') or ('Other',))
+            tech_ids = tech_ids_for_rewards([reward])
+            display_factions = (
+                (unit_display_faction(next(iter(tech_ids))),)
+                if len(tech_ids) == 1 and reward.get('kind') == 'access'
+                else factions
+            )
             entries.append({
                 'name': name,
                 'label': reward_display_name(reward),
                 'category': self.starting_unlock_category(reward),
                 'factions': factions,
-                'faction': ' / '.join(factions),
+                'faction': ' / '.join(display_factions),
+                'display_factions': display_factions,
                 'reward': reward,
             })
         category_rank = {
@@ -87,14 +97,14 @@ class StartingUnlocksController(StartingUnlocks):
         }
         faction_rank = {
             faction: index for index, faction in enumerate(
-                (*FACTION_ORDER, 'Neutral', 'Other')
+                (*FACTION_ORDER, SHARED_TECH_GROUP, 'Neutral', 'Other')
             )
         }
         entries.sort(key=lambda entry: (
             category_rank.get(entry['category'], 99),
             min(
                 faction_rank.get(item, len(faction_rank))
-                for item in entry['factions']
+                for item in entry['display_factions']
             ),
             entry['label'].casefold(),
         ))

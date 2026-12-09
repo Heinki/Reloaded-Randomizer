@@ -9,6 +9,7 @@ from randomizer.config.game_profile import (
     EVA_SIDE_SECTION_BY_FACTION,
     EVA_TAG_FALLBACK_BY_FACTION,
     FACTION_ORDER,
+    SHARED_TECH_GROUP,
 )
 from randomizer.config.player import DEFAULT_CONFIG
 from randomizer.content.inventory import read_rules_sections
@@ -44,7 +45,7 @@ def installed_ui_profile_report():
         'All Campaigns', *(label for label, _faction, _campaign in CAMPAIGN_FILTER_SPECS),
     ]
     faction_colors_match = list(FACTION_TILE_COLORS) == factions
-    dashboard_factions_match = list(UNLOCK_DASHBOARD_FACTIONS) == factions
+    dashboard_factions_match = UNLOCK_DASHBOARD_FACTIONS == (*factions, SHARED_TECH_GROUP)
     default_arsenal_factions = list(
         DEFAULT_CONFIG['generation']['arsenal']['factions']
     )

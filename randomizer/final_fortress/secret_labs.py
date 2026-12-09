@@ -33,18 +33,18 @@ def apply_secret_labs(writer, plan, rules, aliases, enemy_aliases):
     captor; it must not choose a now-forbidden original behind a player clone.
     """
     from .player_perks import coalition, needs_countries
-    from randomizer.config.game_profile import ENABLE_CABAL
-    from randomizer.content.inventory import is_cabal_content
+    from randomizer.content.inventory import deferred_cabal_type_ids
 
     friends = [(name, country) for name, country, _ in coalition(plan)] if needs_countries(plan) else []
     enemies = [(f'FFENEMY{index + 1}', country)
                for index, country in enumerate(plan['enemy_countries'])]
     actors = [*friends, *enemies]
     boons = boon_types(rules)
+    deferred = deferred_cabal_type_ids(rules)
     replacements = {}
     for original in boons:
         base = rules[original]
-        if not ENABLE_CABAL and is_cabal_content(original, base):
+        if original.upper() in deferred:
             replacements[original] = []
             continue
         private = [(mapping[original], owners) for mapping, owners in (

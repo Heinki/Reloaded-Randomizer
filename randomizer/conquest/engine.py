@@ -9,7 +9,7 @@ import re
 import tempfile
 
 from randomizer.core.paths import CAMEO_CACHE_DIR
-from randomizer.maps.ini import IniLines, all_section_value_maps_preserve
+from randomizer.maps.ini import IniLines, all_section_value_maps_preserve, merge_ini_section_values
 from randomizer.maps.hooks import append_hook_team
 from randomizer.skirmish import discover_maps, _serialize as _native_serialize
 from randomizer.final_fortress.engine import _MapWriter, _action, _transfer_tag, _place
@@ -469,6 +469,11 @@ def render(root, state, attempt_id, *, game_speed=2, coop_slot=0, endpoints=None
                      if rules[NATIVE_COUNTRIES[m['loadout']['country']]]['Side'] == side]
         writer.put('Sides', side, ','.join(dict.fromkeys([*items(countries), *additions])))
     _validate_production(writer, members, private)
+    from randomizer.maps.deferred_cabal import deferred_cabal_production_rules
+    cabal_rules = deferred_cabal_production_rules(rules, writer.sections)
+    merge_ini_section_values(lines, cabal_rules)
+    for section, changes in cabal_rules.items():
+        writer.sections.setdefault(section, {}).update(changes)
     grants = _placements(writer, rows, [(m['loadout'], m['waypoint']) for m in members],
                          private_types={m['waypoint']: private[m['slot']] for m in members},
                          ai_waypoints={m['waypoint'] for m in members if m['controller'] == 'ai'})

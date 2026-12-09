@@ -98,7 +98,7 @@ def cabal_type_ids(sections):
     registered = {
         str(identifier).upper()
         for registry in (*TYPE_SECTIONS.values(), 'SuperWeaponTypes')
-        for identifier in sections.get(registry, {}).values()
+        for identifier in values_by_id.get(registry.upper(), {}).values()
     }
     deferred = {
         type_id for type_id in registered

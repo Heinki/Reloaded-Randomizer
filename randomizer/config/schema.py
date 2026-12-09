@@ -1896,6 +1896,11 @@ def _validate_reloaded_content_catalogue(sections, path):
             if not _is_nonempty_string(type_id) or record_key in seen_keys:
                 _invalid(f'Duplicate Reloaded {section} record {record_key!r}', path)
             seen_keys.add(record_key)
+            if 'display_faction' in record and (
+                section not in {'units', 'defenses'}
+                or record['display_faction'] not in factions
+            ):
+                _invalid(f'Invalid display faction for {record_key!r}', path)
             eligible = record['eligible_factions']
             if (
                 not isinstance(eligible, list)
