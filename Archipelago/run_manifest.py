@@ -51,6 +51,7 @@ def _reward_names(values):
         name = reward.get("name")
         if (
             name in REWARD_BY_NAME
+            and not reward.get("retired_reward")
             and not is_max_rewards_achieved_reward(reward)
         ):
             result.append(name)

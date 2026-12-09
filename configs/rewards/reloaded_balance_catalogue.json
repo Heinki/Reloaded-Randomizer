@@ -338,13 +338,13 @@
             "health",
             "production",
             "range",
-            "reload",
             "self_healing",
             "self_healing_rate",
             "sight",
             "speed"
           ],
           "excluded_buff_types": [
+            "reload",
             "sensors"
           ],
           "flags": [
@@ -1606,13 +1606,13 @@
             "health",
             "production",
             "range",
-            "reload",
             "self_healing",
             "self_healing_rate",
             "sight",
             "speed"
           ],
           "excluded_buff_types": [
+            "reload",
             "sensors"
           ],
           "flags": [
@@ -1792,13 +1792,13 @@
             "health",
             "production",
             "range",
-            "reload",
             "self_healing",
             "self_healing_rate",
             "sight",
             "speed"
           ],
           "excluded_buff_types": [
+            "reload",
             "sensors"
           ],
           "flags": [
@@ -3368,13 +3368,13 @@
             "health",
             "production",
             "range",
-            "reload",
             "self_healing",
             "self_healing_rate",
             "sight",
             "speed"
           ],
           "excluded_buff_types": [
+            "reload",
             "sensors"
           ],
           "flags": [
@@ -3464,13 +3464,13 @@
             "health",
             "production",
             "range",
-            "reload",
             "self_healing",
             "self_healing_rate",
             "sight",
             "speed"
           ],
           "excluded_buff_types": [
+            "reload",
             "sensors"
           ],
           "flags": [

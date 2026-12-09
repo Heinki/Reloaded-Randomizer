@@ -1303,7 +1303,7 @@ def build_player_clone_sections(
 
         if target_unit_id in ENGINEER_UNIT_IDS:
             # EngineerVirtualScanner is engine behavior, not an offensive
-            # weapon.  Range/reload buffs may clone DefuseKit, but Secondary
+            # weapon. Range buffs may clone DefuseKit, but Secondary
             # must retain this exact identity or Engineers can attack and map
             # generation's safety contract correctly rejects the clone.
             clone_values['Secondary'] = 'EngineerVirtualScanner'

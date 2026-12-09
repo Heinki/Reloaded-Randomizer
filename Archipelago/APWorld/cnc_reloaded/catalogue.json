@@ -2,9 +2,9 @@
   "schema_version": 1,
   "game": "C&C Reloaded",
   "package_namespace": "cnc_reloaded",
-  "world_version": "2.6",
+  "world_version": "2.7",
   "minimum_ap_version": "0.6.7",
-  "randomizer_version": "2.6",
+  "randomizer_version": "2.7",
   "supported_game_version": "2.7.0",
   "active_factions": [
     "Allies",
@@ -836,13 +836,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86294582
-    },
-    {
-      "name": "Allied Engineer Weapon Tuning I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86294583
     },
     {
       "name": "Allied Gap Generator Access",
@@ -7012,13 +7005,6 @@
       "id": 86295156
     },
     {
-      "name": "GDI Engineer Weapon Tuning I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86295157
-    },
-    {
       "name": "GDI Harvester Armor Plating I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -12528,13 +12514,6 @@
       "id": 86295658
     },
     {
-      "name": "Nod Engineer Weapon Tuning I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86295659
-    },
-    {
       "name": "Nod Harvester Armor Plating I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -17414,13 +17393,6 @@
       "id": 86296092
     },
     {
-      "name": "Soviet Engineer Weapon Tuning I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86296093
-    },
-    {
       "name": "Soviet Flak Cannon Access",
       "classification": "progression",
       "category": "unit_unlocks",
@@ -20648,13 +20620,6 @@
       "id": 86296456
     },
     {
-      "name": "Yuri Engineer Weapon Tuning I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86296457
-    },
-    {
       "name": "Yuri Gattling Cannon Access",
       "classification": "progression",
       "category": "unit_unlocks",
@@ -23722,9 +23687,10 @@
       ]
     }
   ],
-  "catalogue_checksum": "2a7a3e459164665857834d6ed2ad10ee04b9a79dcb8e6ce95963600f56651748",
+  "catalogue_checksum": "198064a356904be01a416b993a197a12221725dbacb248c936452c21a3e0ac38",
   "compatible_catalogue_checksums": [
     "0053e46817c9e2f6d952b803d9cb9784da2bb2fde3f9e72a211a057b20ad827d",
+    "2a7a3e459164665857834d6ed2ad10ee04b9a79dcb8e6ce95963600f56651748",
     "5085010ae3c4c120fad7de5925a282939c9412a7c8e0e46c7825fe6d073379c9",
     "53fee8c48b07885b7836935ce60916eaafd4c2fe4844c2c89cc27b04d2d9ce44"
   ],
@@ -67977,7 +67943,7 @@
     "generated_world": "mapping"
   },
   "review": {
-    "standalone_reward_items": 3061,
+    "standalone_reward_items": 3056,
     "victory_missions_verified": 108,
     "objective_runtime_enabled": true,
     "cabal_deferred": true

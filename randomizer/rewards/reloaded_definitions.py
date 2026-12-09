@@ -32,9 +32,17 @@ _RULES, _RULES_SOURCE = read_rules_sections()
 _RULE_NAMES = {str(name).upper(): name for name in _RULES}
 DEFERRED_TECH_IDS = deferred_cabal_type_ids(_RULES)
 
+ENGINEER_UNIT_IDS = frozenset(
+    str(value).upper() for value in _FACTIONS['engineer_by_family'].values()
+)
+
 # Vertical bombs fall where they are released. Longer range can make a
 # Kirov drop on the approach instead of closing over its target.
-MANDATORY_EXCLUDED_BUFF_TYPE_IDS = {'range': frozenset({'ZEP'})}
+MANDATORY_EXCLUDED_BUFF_TYPE_IDS = {
+    'range': frozenset({'ZEP'}),
+    # DefuseKit has a cooldown for disarming bombs.
+    'reload': ENGINEER_UNIT_IDS,
+}
 
 # These buildings only expose powers already granted directly by Randomizer,
 # or support another redundant provider in this set. Keep them out of access
@@ -306,9 +314,6 @@ for _root_id, _family in LINKED_BUFF_VARIANTS.items():
         BUFF_TARGETS[_variant_id] = _target
 
 
-ENGINEER_UNIT_IDS = frozenset(
-    str(value).upper() for value in _FACTIONS['engineer_by_family'].values()
-)
 AMPHIBIOUS_TRANSPORT_UNIT_IDS = frozenset(
     str(values[0]).upper()
     for values in _FACTIONS['amphibious_transports'].values()
@@ -1027,6 +1032,17 @@ REWARD_BY_NAME['Kirov Airship Optics I'] = {
     'kind': 'retired',
     'retired_reward': True,
 }
+for _engineer_id in sorted(ENGINEER_UNIT_IDS):
+    _target = BUFF_TARGETS[_engineer_id]
+    _retired_name = f'{_target["label"]} Weapon Tuning I'
+    REWARD_BY_NAME[_retired_name] = {
+        'name': _retired_name,
+        'description': 'Retired because Engineers have no attack.',
+        'rules': {},
+        'factions': list(_target['factions']),
+        'kind': 'retired',
+        'retired_reward': True,
+    }
 
 # Old profiles and received items can contain names without their old rules.
 # Retire deferred identities by their source/review labels so saved unlocks

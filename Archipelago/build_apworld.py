@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
@@ -128,15 +129,48 @@ def build(
     return output_path
 
 
+def verify_checked_in(rebuilt: Path) -> None:
+    checked_in = ARCHIPELAGO_DIR / f'{MODULE_NAME}.apworld'
+    with ZipFile(checked_in) as current, ZipFile(rebuilt) as generated:
+        current_names = current.namelist()
+        generated_names = generated.namelist()
+        names = set(current_names)
+        if (len(names) != len(current_names) or len(names) != len(generated_names)
+                or names != set(generated_names)):
+            raise ValueError(f'{checked_in.name} has an outdated or duplicate member list.')
+        for name in sorted(names):
+            old = current.read(name)
+            new = generated.read(name)
+            # Windows checkouts can use CRLF in bundled text files.
+            if Path(name).suffix in {'.json', '.md', '.py'}:
+                old = old.replace(b'\r\n', b'\n')
+                new = new.replace(b'\r\n', b'\n')
+            if old != new:
+                raise ValueError(f'{checked_in.name} is stale: {name}')
+    print(f'{checked_in.name} matches the source build.')
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
         '--output-directory',
         type=Path,
         default=ARCHIPELAGO_DIR,
     )
     parser.add_argument('--allow-incomplete-catalogue', action='store_true')
+    output.add_argument(
+        '--verify-checked-in', action='store_true',
+        help='Rebuild in a temporary directory and verify the tracked APWorld contents.',
+    )
     arguments = parser.parse_args()
+    if arguments.verify_checked_in:
+        with TemporaryDirectory(prefix=f'{MODULE_NAME}-apworld-check-') as temporary:
+            try:
+                verify_checked_in(build(Path(temporary)))
+            except (OSError, ValueError) as error:
+                parser.error(f'{error}. Rebuild and commit Archipelago/{MODULE_NAME}.apworld.')
+        return 0
     build(
         arguments.output_directory,
         allow_incomplete_catalogue=arguments.allow_incomplete_catalogue,

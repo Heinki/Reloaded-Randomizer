@@ -278,8 +278,9 @@ def apply_player_types(writer, plan, rules, *, reserved_aliases=None):
             # initial ranks are also set explicitly on preplaced defenses.
             row.setdefault('VeteranAbilities', 'STRONGER')
             row.setdefault('EliteAbilities', 'STRONGER,FIREPOWER,ROF')
+        engineer = row.get('Engineer', 'no').lower() == 'yes'
         for field, weapon in tuple(row.items()):
-            if not _is_direct_weapon_reference_key(field) or weapon not in rules:
+            if engineer or not _is_direct_weapon_reference_key(field) or weapon not in rules:
                 continue
             base = rules[weapon]
             warhead = rules.get(base.get('Warhead', ''), {})

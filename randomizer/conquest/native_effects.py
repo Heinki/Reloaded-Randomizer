@@ -28,6 +28,8 @@ def eligible(kind, row, country):
 
 
 def weapon_fields(row):
+    if row.get('Engineer', 'no').lower() == 'yes':
+        return []
     return [field for field in row if field in ('Primary', 'Secondary', 'Elite', 'ElitePrimary', 'EliteSecondary')
             or re.fullmatch(r'(?:Elite)?Weapon\d+', field)]
 
