@@ -2542,14 +2542,19 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             lines,
             configured_helper_houses=reward_helpers,
             excluded_player_houses=excluded_player_houses,
+            veteran_unit_ids=scripted_veteran_ids,
         )
+        if native_starting_plan.veterancy_rules:
+            merge_ini_section_values(lines, native_starting_plan.veterancy_rules)
+            promotions = sum(map(len, native_starting_plan.veterancy_rules.values()))
+            self.append_log(f'Applied earned veterancy to {promotions} starting units.')
         if native_starting_plan.friendly_type_ids:
             self.append_log(
                 'Starting-unit buff isolation: '
                 f'{len(native_starting_plan.native_direct_type_ids)} native '
                 'friendly-only type(s) eligible for guarded direct buffs; '
                 f'{len(native_starting_plan.shared_type_ids)} type(s) shared '
-                'with opponent starting forces remain native and unmodified.'
+                'with opponent starting forces excluded from global stat edits.'
             )
         (
             weapon_rule_sections,
@@ -2568,6 +2573,9 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             clone_handled=clone_handled,
             native_starting_buff_ids=(
                 native_starting_plan.native_direct_type_ids
+            ),
+            starting_cloak_ids=(
+                native_starting_plan.untagged_mobile_type_ids - scripted_story_unit_ids
             ),
             excluded_unit_ids=MISSION_NATIVE_DIRECT_BUFF_EXCLUSIONS.get(
                 code, ()

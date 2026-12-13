@@ -1,14 +1,18 @@
 """Player weapon clones, native variants, and veterancy rules."""
 
+import re
+
 from randomizer.config.tuning import PSI_WAVE_WEAPON_IDS, psi_wave_radius
 
 from ._shared import (
     BUFF_TARGETS,
+    LIMITED_HERO_UNIT_IDS,
     MAX_COUNTRY_VETERAN_VALUE_LENGTH,
     SHARED_WEAPON_USER_IDS,
     WEAPON_STAT_BUFF_TYPES,
     all_section_value_maps,
     build_unit_usage_index,
+    canonical_house_name,
     comma_items,
     house_category_suffix,
     map_house_records,
@@ -16,6 +20,7 @@ from ._shared import (
     player_controlled_houses,
     player_house_from_map,
     resolve_configured_helper_houses,
+    scripted_enemy_house_pairs,
     section_lines,
     section_value_map_preserve,
     stacking_amount,
@@ -25,6 +30,7 @@ from ._shared import (
     unit_usage_houses,
     unsafe_country_houses,
 )
+from .houses import production_house_names
 from .buff_values import (
     _active_direct_buff_counts,
     _register_map_type,
@@ -43,6 +49,15 @@ from .base import (
     merge_unique_csv_bounded,
     parse_float,
 )
+
+
+def _is_direct_weapon_reference_key(key: object) -> bool:
+    """Return whether a TechnoType key directly names one of its weapons."""
+    lowered = str(key).lower()
+    return (
+        lowered in {'primary', 'secondary', 'eliteprimary', 'elitesecondary'}
+        or re.fullmatch(r'(?:elite)?weapon\d+', lowered) is not None
+    )
 
 
 def clone_psi_wave_warhead(
@@ -91,6 +106,31 @@ def spawned_missile_range_guard_rules(target, range_count):
     }
 
 
+def _inactive_allied_houses(lines, records, sections_by_lower, usage, player_houses):
+    """Exclude cinematic allies only from inferred production, never actual usage."""
+    allies = {
+        canonical_house_name(records, ally)
+        for player in player_houses
+        for ally in records[player]['allies']
+    }
+    candidates = set()
+    for house in allies.difference(player_houses):
+        if not house:
+            continue
+        values = sections_by_lower.get(house.lower(), {})
+        if all(values.get(key) == '0' for key in ('techlevel', 'iq', 'credits', 'nodecount')):
+            candidates.add(house)
+    if not candidates:
+        return set()
+    producers = production_house_names(records, sections_by_lower, usage)
+    enemies = scripted_enemy_house_pairs(lines, records=records)
+    return {
+        house for house in candidates - producers
+        if not any(frozenset((house.lower(), player.lower())) in enemies
+                   for player in player_houses)
+    }
+
+
 def unit_weapon_buff_rules(
     lines,
     rewards,
@@ -105,6 +145,7 @@ def unit_weapon_buff_rules(
     native_starting_buff_ids=(),
     excluded_unit_ids=(),
     excluded_player_houses=(),
+    starting_cloak_ids=(),
 ):
     """Apply direct buffs only when their global type is safe for friendly houses.
 
@@ -160,6 +201,11 @@ def unit_weapon_buff_rules(
             allowed_names.append(record['country'])
     allowed_houses = {name.lower() for name in allowed_names if name}
     usage_index = build_unit_usage_index(lines)
+    # GDI08A_TS's GDI2 inherits GDICountry for a single scripted Carryall.
+    # It cannot produce the player's starting army.
+    inactive_allies = _inactive_allied_houses(
+        lines, records, sections_by_lower, usage_index, player_houses,
+    ) if native_starting_buff_ids else set()
     possible_house_cache = {}
 
     def possible_native_houses(unit_id, effective_values=None):
@@ -235,11 +281,14 @@ def unit_weapon_buff_rules(
             native_map_sections.get(native_name, {})
             if native_name else {},
         )
+        possible_producers = possible_native_houses(unit_id, effective_values)
+        if buff_native_start:
+            possible_producers = possible_producers - inactive_allies
         unsafe_unit_houses = sorted({
             house
             for house in (
                 unit_usage_houses(lines, unit_id, usage_index)
-                | possible_native_houses(unit_id, effective_values)
+                | possible_producers
             )
             if house.lower() not in allowed_houses
         })
@@ -248,7 +297,15 @@ def unit_weapon_buff_rules(
         direct_types = (
             set(counts) - WEAPON_STAT_BUFF_TYPES - handled_unit_types
         )
-        direct_types.discard('cloak')
+        # Keep story heroes and infiltration interactions visible. Only
+        # ordinary untagged starting troops opt into native cloaking.
+        if 'cloak' in direct_types and (
+            not buff_native_start or unit_id not in starting_cloak_ids
+            or unit_id in LIMITED_HERO_UNIT_IDS
+            or any(str(_value_case_insensitive(effective_values, key, '')).lower()
+                   in {'yes', 'true', '1'} for key in ('Agent', 'Infiltrate', 'Engineer'))
+        ):
+            direct_types.discard('cloak')
         if unsafe_unit_houses and direct_types:
             skipped_units.append(
                 f'{target.get("label", unit_id)} ({", ".join(unsafe_unit_houses)})'
@@ -298,6 +355,18 @@ def unit_weapon_buff_rules(
 
         weapon_buff_types = WEAPON_STAT_BUFF_TYPES.intersection(counts)
         if weapon_buff_types:
+            # Reuse the isolated player upgrades on matching native slots.
+            # TSE1 and TSNE1 share TSMinigun, so editing that weapon globally
+            # would also change the opponent's starting infantry.
+            if buff_native_start and not unsafe_unit_houses:
+                upgrades = handled.get('weapon_clone_ids', {})
+                for key, value in effective_values.items():
+                    source = str(value).strip().upper()
+                    if source not in upgrades or not _is_direct_weapon_reference_key(key):
+                        continue
+                    rule_sections.setdefault(unit_id, {})[key] = upgrades[source]
+                    handled_weapon_ids.add(source)
+                    applied = True
             for weapon, base_stats in target.get('weapons', {}).items():
                 if weapon.upper() in handled_weapon_ids:
                     continue

@@ -133,6 +133,31 @@ def production_owner_countries(lines, countries, sections=None):
     return result
 
 
+def production_house_names(records, sections_by_lower, usage):
+    """Find houses with placed, scripted or planned production assets."""
+    from randomizer.missions.access import (
+        CONYARD_BY_MCV, MOBILE_FACTORY_BY_UNIT, PRODUCTION_LOOKUP,
+    )
+
+    factory_types = set(PRODUCTION_LOOKUP) | set(CONYARD_BY_MCV) | set(MOBILE_FACTORY_BY_UNIT)
+    producers = {
+        str(owner).casefold()
+        for type_id in factory_types
+        for owner in usage.get(type_id, ())
+    }
+    return {
+        name for name, record in records.items()
+        if producers.intersection({
+            name.casefold(), name.removesuffix(' House').casefold(),
+            record['country'].casefold(),
+        }) or any(
+            str(value).split(',', 1)[0].strip().upper() in factory_types
+            for key, value in sections_by_lower.get(name.casefold(), {}).items()
+            if str(key).isdigit()
+        )
+    }
+
+
 def player_factory_owner_countries(lines, countries, records=None):
     """Exclude active AI factory ancestry from player production restrictions.
 
@@ -153,34 +178,15 @@ def player_factory_owner_countries(lines, countries, records=None):
     # and Germans from ALL11_RA2's native gates and exposed duplicate Harriers,
     # Rocketeers and Aegis Cruisers through the player's own factories.
     from randomizer.maps.ownership import build_unit_usage_index
-    from randomizer.missions.access import (
-        CONYARD_BY_MCV, MOBILE_FACTORY_BY_UNIT, PRODUCTION_LOOKUP,
-    )
 
-    factory_types = set(PRODUCTION_LOOKUP) | set(CONYARD_BY_MCV) | set(MOBILE_FACTORY_BY_UNIT)
-    usage = build_unit_usage_index(lines)
-    producers = {
-        str(owner).casefold()
-        for type_id in factory_types
-        for owner in usage.get(type_id, ())
-    }
     sections = {name.casefold(): values for name, values in all_section_value_maps(lines).items()}
-    for name in records:
-        if any(
-            str(value).split(',', 1)[0].strip().upper() in factory_types
-            for key, value in sections.get(name.casefold(), {}).items()
-            if str(key).isdigit()
-        ):
-            producers.add(name.casefold())
+    producers = production_house_names(records, sections, build_unit_usage_index(lines))
     non_player_countries = {
         country.casefold()
         for country in production_owner_countries(
             lines,
             [record['country'] for name, record in records.items()
-             if name.casefold() not in controlled and producers.intersection({
-                 name.casefold(), name.removesuffix(' House').casefold(),
-                 record['country'].casefold(),
-             })],
+             if name.casefold() not in controlled and name in producers],
         )
     }
     return [

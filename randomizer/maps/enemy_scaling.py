@@ -1,7 +1,5 @@
 """Mission-safe enemy-house scaling and AI power reward preparation."""
 
-import re
-
 from randomizer.config.tuning import stacked_self_heal_amount
 from randomizer.rewards.enemy_scaling import (
     enemy_effect_text,
@@ -22,7 +20,8 @@ from ._shared import (
     unique_in_order,
     unsafe_country_houses,
 )
-from .houses import country_family, is_buffable_helper_house
+from .houses import country_family, is_buffable_helper_house, production_house_names
+from .weapon_buffs import _is_direct_weapon_reference_key
 from .ownership import player_transfer_houses
 from .base import (
     _collision_safe_type_id,
@@ -261,14 +260,6 @@ def enemy_country_buff_rules(lines, enemy_houses, rewards):
     return rules, applied, skipped, applications
 
 
-def _direct_weapon_reference_key(key):
-    lowered = str(key).lower()
-    return (
-        lowered in {'primary', 'secondary', 'eliteprimary', 'elitesecondary'}
-        or re.fullmatch(r'(?:elite)?weapon\d+', lowered) is not None
-    )
-
-
 def enemy_weapon_supports_direct_buff(weapon_values):
     """Reject spawn-manager control weapons from direct stat cloning."""
     return str(
@@ -350,11 +341,24 @@ def enemy_native_unit_buff_rules(
             str(record.get('parent_country') or '').lower(),
         })
     hostile_aliases.discard('')
+    other_producers = {
+        house.lower()
+        for house in production_house_names(records, sections_by_lower, usage_index)
+        if house.lower() not in hostile_canonical
+    }
 
     def canonical_usage(owner):
         owner = str(owner or '').strip()
         canonical = canonical_house_name(records, owner)
         return str(canonical or owner).lower()
+
+    hostile_placements = {
+        fields[1].strip().upper()
+        for section in ('infantry', 'units', 'aircraft')
+        for value in sections_by_lower.get(section, {}).values()
+        if len(fields := value.split(',', 2)) >= 2
+        and canonical_usage(fields[0]) in hostile_canonical
+    }
 
     player_buff_pairs = {
         (str(reward.get('unit') or '').upper(), reward.get('buff_type'))
@@ -481,6 +485,11 @@ def enemy_native_unit_buff_rules(
             canonical_usage(owner)
             for owner in usage_index.get(unit_id, ())
         }
+        # A wildcard AI trigger is not an additional House. GDI08A_TS uses
+        # <all> on Nod teams that also supply its placed unit types. Require
+        # a real hostile consumer and keep ambiguous production blocked.
+        if unit_id in hostile_placements and possible_houses.isdisjoint(other_producers):
+            actual_usage.difference_update({'<all>', 'all'})
         unsafe_usage = sorted(
             owner for owner in actual_usage
             if owner not in hostile_canonical
@@ -559,7 +568,7 @@ def enemy_native_unit_buff_rules(
 
         direct_weapons = {}
         for key, weapon_id in current_values.items():
-            if not _direct_weapon_reference_key(key):
+            if not _is_direct_weapon_reference_key(key):
                 continue
             weapon_id = str(weapon_id or '').strip()
             if weapon_id and weapon_id.lower() not in {'none', '<none>'}:

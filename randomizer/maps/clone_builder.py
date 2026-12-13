@@ -55,7 +55,7 @@ from .base import (
     _value_case_insensitive,
     parse_float,
 )
-from .weapon_buffs import clone_psi_wave_warhead
+from .weapon_buffs import _is_direct_weapon_reference_key, clone_psi_wave_warhead
 
 LINKED_CLONE_REFERENCE_KEYS = TRANSFORM_REFERENCE_KEYS | {
     'passengers.allowed',
@@ -125,17 +125,6 @@ class PlayerCloneBuildResult:
     unsupported: list[str]
     missing: list[str]
     native_helper_source_ids: set[str]
-
-
-def _is_direct_weapon_reference_key(key: object) -> bool:
-    """Return whether a TechnoType key directly names one of its weapons."""
-    lowered = str(key).lower()
-    return (
-        lowered in {
-            'primary', 'secondary', 'eliteprimary', 'elitesecondary',
-        }
-        or re.fullmatch(r'(?:elite)?weapon\d+', lowered) is not None
-    )
 
 
 def player_clone_selection_group(source_id, native_values):
