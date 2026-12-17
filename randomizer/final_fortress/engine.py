@@ -10,6 +10,7 @@ from itertools import combinations
 from pathlib import Path
 import re
 
+from randomizer.config.game_profile import ALLIED_SPY_RULES
 from randomizer.final_fortress.catalogue import SIDE_COUNTRIES
 from randomizer.core.storage import atomic_write_text
 from randomizer.core.paths import CAMEO_CACHE_DIR
@@ -562,6 +563,7 @@ def build_map(game_root, run, rules, *, preloads=None):
     # without corresponding definitions. Clone only defined types, retaining
     # the original registry indices and every authored definition unchanged.
     rules = dict(rules)
+    rules['SPY'] = {**rules['SPY'], **ALLIED_SPY_RULES}
     for category in ('BuildingTypes', 'VehicleTypes', 'InfantryTypes', 'AircraftTypes'):
         rules[category] = {index: kind for index, kind in rules[category].items()
                            if kind in rules}
@@ -574,6 +576,7 @@ def build_map(game_root, run, rules, *, preloads=None):
     if any(section_value_map(lines, section) for section in ('Triggers', 'VariableNames')):
         raise ValueError('Final Fortress requires a source without authored triggers or variables.')
     writer = _MapWriter(lines, definition['player_waypoint'])
+    writer.sections.setdefault('SPY', {}).update(ALLIED_SPY_RULES)
     finished = writer.flag('Final Fortress finished')
     marker_teams = {}
     for event, name in marker_names(run['id'], plan).items():

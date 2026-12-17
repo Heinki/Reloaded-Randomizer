@@ -950,7 +950,7 @@ def build_player_clone_sections(
                     f'{unit_id} (buff target {target_unit_id}): {exc}'
                 ) from exc
         effective_target = _target_with_effective_unit_stats(
-            target, clone_source_values
+            target, clone_source_values, ownership_sections_by_lower.get('general')
         )
         weapon_targets = {
             str(weapon).upper(): dict(stats)

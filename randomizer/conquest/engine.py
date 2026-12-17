@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import tempfile
 
+from randomizer.config.game_profile import ALLIED_SPY_RULES
 from randomizer.core.paths import CAMEO_CACHE_DIR
 from randomizer.maps.ini import IniLines, all_section_value_maps_preserve, merge_ini_section_values
 from randomizer.maps.hooks import append_hook_team
@@ -451,6 +452,7 @@ def render(root, state, attempt_id, *, game_speed=2, coop_slot=0, endpoints=None
     rules = _validate_runtime(root, battle)
     rows = _map_rows(source)
     _clear_scenario_scripts(rows, rules)
+    rows.setdefault('SPY', {}).update(ALLIED_SPY_RULES)
     for section, values in rows.items():
         rules.setdefault(section, {}).update(values)
     rows.setdefault('Basic', {}).update(Name='Conquest: ' + map_name(battle['map'], root=root),

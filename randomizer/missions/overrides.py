@@ -64,6 +64,11 @@ MISSION_SCRIPTED_PLAYER_BUFF_TASKFORCE_ACCESS_REQUIREMENTS = {
 
 MISSION_TEAM_HOUSE_OVERRIDES = dict(_MISSION_CONFIG['team_house_overrides'])
 
+# These hostile Houses stage targets for authored demonstrations.
+MISSION_ENEMY_SCALING_EXCLUDED_HOUSES = _frozenset_mapping(
+    'enemy_scaling_excluded_houses'
+)
+
 # Native MCV identities exposed only in configured missions. An empty list
 # disables the mission exception; replacing the list changes its MCV types.
 MISSION_ORIGINAL_MCV_ACCESS_IDS = {

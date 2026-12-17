@@ -1,6 +1,7 @@
 """Clone source resolution and safe mission-reference rewriting."""
 
 from randomizer.content.healing import self_healing_metadata
+from randomizer.rewards.reloaded_definitions import chrono_movement_stats
 
 from ._shared import (
     CLONE_POLICY,
@@ -244,13 +245,16 @@ def _positive_build_limit(values):
     except (TypeError, ValueError):
         return None
 
-def _target_with_effective_unit_stats(target, effective_values):
+def _target_with_effective_unit_stats(target, effective_values, general_values=None):
     """Use a variant's own base stats while retaining curated buff metadata."""
     result = dict(target)
     if effective_values:
         result.update(self_healing_metadata(
             effective_values, target.get('category'), target.get('self_healing_rate')
         ))
+        result['chrono_movement'] = chrono_movement_stats(
+            effective_values, general_values
+        )
     for target_key, rules_key in (
         ('strength', 'Strength'),
         ('sight', 'Sight'),

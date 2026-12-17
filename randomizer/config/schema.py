@@ -38,6 +38,7 @@ REQUIRED_SECTIONS = {
         'difficulty_reviews': dict,
         'reward_class_reviews': dict,
         'house_config': dict,
+        'enemy_scaling_excluded_houses': dict,
         'helper_buff_excluded_houses': dict,
         'player_production_houses': dict,
         'player_production_house_reviews': dict,
@@ -387,6 +388,7 @@ def _validate_missions(sections, path):
     validate_mission_reward_config(sections, path, _invalid)
 
     for section in (
+        'enemy_scaling_excluded_houses',
         'helper_buff_excluded_houses',
         'original_mcv_access',
         'native_production_gate_exclusions',

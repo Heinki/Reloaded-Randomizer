@@ -2,7 +2,9 @@
 
 from functools import lru_cache
 
-from randomizer.config.game_profile import GENERATED_TYPE_PREFIX, CONTENT_FACTIONS
+from randomizer.config.game_profile import (
+    ALLIED_SPY_RULES, CONTENT_FACTIONS, GENERATED_TYPE_PREFIX,
+)
 from randomizer.config.static import load_static_config
 from randomizer.content.inventory import read_rules_sections, deferred_cabal_type_ids
 from randomizer.content.transforms import linked_transform_families
@@ -30,6 +32,7 @@ _CLONE_TEMPLATE_REMOVED_FIELDS = {
     }),
 }
 _CLONE_TEMPLATE_OVERRIDES = {
+    'SPY': ALLIED_SPY_RULES,
     'TSJUMPJET': {'Image': 'TSJUMPJET'},
 }
 

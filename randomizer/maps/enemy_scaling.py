@@ -509,7 +509,7 @@ def enemy_native_unit_buff_rules(
             relevant_houses = list(enemy_houses)
 
         effective_target = _target_with_effective_unit_stats(
-            target, current_values
+            target, current_values, sections_by_lower.get('general')
         )
         unit_updates = {}
         unit_applied = False
@@ -543,9 +543,14 @@ def enemy_native_unit_buff_rules(
                 'ammo': 'Ammo', 'self_healing': 'SelfHealing.Amount',
                 'cloak': 'Cloakable', 'sensors': 'Sensors', 'speed': 'Speed',
             }[buff_type]
+            chrono_base = effective_target.get('chrono_movement', {})
+            if buff_type == 'speed' and chrono_base:
+                primary_field = next(field for field in changed if field in chrono_base)
             try:
                 base_value = float(
-                    _value_case_insensitive(before_values, primary_field, 0)
+                    _value_case_insensitive(
+                        before_values, primary_field, chrono_base.get(primary_field, 0)
+                    )
                 )
                 final_value = float(
                     _value_case_insensitive(candidate, primary_field, 1)

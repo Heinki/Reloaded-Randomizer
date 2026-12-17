@@ -315,6 +315,7 @@ def unit_weapon_buff_rules(
             effective_target = _target_with_effective_unit_stats(
                 target,
                 effective_values,
+                sections_by_lower.get('general'),
             )
             if 'passenger_capacity' in direct_types:
                 # Native mission transports can deliberately override their
@@ -335,6 +336,7 @@ def unit_weapon_buff_rules(
                         effective_target = _target_with_effective_unit_stats(
                             target,
                             effective_values,
+                            sections_by_lower.get('general'),
                         )
             for buff_type in (
                 'health', 'armor', 'sight', 'ammo', 'storage', 'income',
@@ -510,7 +512,9 @@ def native_variant_unit_buff_rules(
         )
         if not base_values:
             continue
-        effective_target = _target_with_effective_unit_stats(target, base_values)
+        effective_target = _target_with_effective_unit_stats(
+            target, base_values, section_value_map_preserve(lines, 'General')
+        )
         updated_values = dict(base_values)
         applied = False
         for buff_type in (

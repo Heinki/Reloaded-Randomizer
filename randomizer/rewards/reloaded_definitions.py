@@ -8,7 +8,9 @@ part of the runtime catalogue.
 
 from randomizer.config.static import load_static_config
 from randomizer.config.game_profile import CONTENT_FACTIONS, SHARED_TECH_GROUP
-from randomizer.config.tuning import BUFF_EFFECTS, PSI_WAVE_WEAPON_IDS, REWARD_PLANNING
+from randomizer.config.tuning import (
+    BUFF_EFFECTS, PSI_WAVE_WEAPON_IDS, REWARD_PLANNING, stacking_multiplier,
+)
 from randomizer.content.ammo import UNLIMITED_AMMO_THRESHOLD, has_upgradeable_ammo
 from randomizer.content.healing import self_healing_metadata
 from randomizer.content.inventory import (
@@ -156,6 +158,39 @@ def _number(values, key, default=None):
         return default
 
 
+def chrono_movement_stats(values, general_values=None):
+    """Resolve self-teleport phase-in timing for units that only teleport."""
+    unit = {key.casefold(): value for key, value in values.items()}
+    if str(unit.get('locomotor', '')).casefold() not in {
+        '{4a582747-9839-11d1-b709-00a024ddafd1}', 'teleport',
+    } or str(unit.get('harvester', '')).casefold() in {'yes', 'true', '1'}:
+        return {}
+    timing = {
+        key.casefold(): value
+        for layer in (_RULES.get('General', {}), general_values or {}, values)
+        for key, value in layer.items()
+    }
+    stats = {
+        'ChronoMinimumDelay': max(0, int(_number(timing, 'ChronoMinimumDelay', 0))),
+    }
+    if str(timing.get('chronotrigger', 'yes')).casefold() in {'yes', 'true', '1'}:
+        stats['ChronoDistanceFactor'] = max(
+            1, int(_number(timing, 'ChronoDistanceFactor', 32))
+        )
+    return stats
+
+
+def upgraded_chrono_movement(stats, count):
+    multiplier = stacking_multiplier('speed', count)
+    delay = stats['ChronoMinimumDelay']
+    adjusted = {'ChronoMinimumDelay': min(delay, max(1, round(delay / multiplier)))}
+    if 'ChronoDistanceFactor' in stats:
+        adjusted['ChronoDistanceFactor'] = min(
+            2_147_483_647, round(stats['ChronoDistanceFactor'] * multiplier)
+        )
+    return adjusted
+
+
 _BALANCE_BY_ID = {
     str(target['id']).upper(): target
     for target in _BALANCE['buff_targets']
@@ -244,6 +279,7 @@ for _category, _record in _records():
     _target.update(self_healing_metadata(
         _native, _runtime_category, _number(_RULES.get('General', {}), 'RepairRate')
     ))
+    _target['chrono_movement'] = chrono_movement_stats(_native)
     for _key in ('speed', 'ammo', 'passengers'):
         _value = _stats.get(_key)
         if _value is not None:
@@ -299,6 +335,7 @@ for _root_id, _family in LINKED_BUFF_VARIANTS.items():
             _native, _target['category'],
             _number(_RULES.get('General', {}), 'RepairRate'),
         ))
+        _target['chrono_movement'] = chrono_movement_stats(_native)
         _target['weapons'] = {}
         for _key, _weapon_id in _native.items():
             if str(_key).lower() not in {
@@ -876,6 +913,8 @@ def build_buff_rewards():
             ):
                 continue
             description = buff_type['description'].format(plural=target['plural'])
+            if buff_type_id == 'speed' and target.get('chrono_movement'):
+                description = f'{target["plural"]} become ready sooner after teleporting.'
             if unit_id == 'NODSTLH_MP' and buff_type_id in {
                 'self_healing', 'self_healing_cap', 'self_healing_rate',
             }:

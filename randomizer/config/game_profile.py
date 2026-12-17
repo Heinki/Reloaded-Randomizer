@@ -36,6 +36,9 @@ AI_INI_NAME = 'aimd.ini'
 ARCHIVE_GLOB = 'expandmd*.mix'
 MAP_DIRECTORY_PARTS = ('Maps', 'Missions')
 
+# Match the Chameleon Spy's native resistance to veinhole root damage.
+ALLIED_SPY_RULES = {'ImmuneToVeins': 'yes'}
+
 # Release feature flag. Enable only with reviewed CABAL production, starters,
 # mission metadata, UI, rewards, and prices from the supported game release.
 # This is a build-time setting: rebuild both launcher and APWorld after changing.

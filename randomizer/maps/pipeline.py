@@ -1,5 +1,6 @@
 """Generated mission-map pipeline separated from Tk orchestration."""
 
+from randomizer.config.game_profile import ALLIED_SPY_RULES
 from randomizer.core.collections import unique_in_order
 from randomizer.ui.cameos import installed_rules_registry
 from randomizer.maps.assets import deploy_superweapon_sidebar_assets
@@ -144,6 +145,7 @@ from randomizer.missions.overrides import (
     MISSION_CLONE_ONLY_COUNTRY_BUFF_TYPES,
     MISSION_COUNTRY_BUFF_COMPATIBLE_HOUSES,
     MISSION_DISABLED_TRIGGERS,
+    MISSION_ENEMY_SCALING_EXCLUDED_HOUSES,
     MISSION_HELPER_BUFF_EXCLUDED_HOUSES,
     MISSION_NATIVE_DIRECT_BUFF_EXCLUSIONS,
     MISSION_NATIVE_TECHNO_CLONE_EXCLUSIONS,
@@ -302,6 +304,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
     installed_superweapon_types, installed_rule_sections = (
         installed_rules_registry()
     )
+    merge_ini_section_values(lines, {'SPY': ALLIED_SPY_RULES})
     visual_rules = iron_curtain_visual_rules(lines, installed_rule_sections)
     if visual_rules:
         merge_ini_section_values(lines, visual_rules)
@@ -582,8 +585,15 @@ def prepare_hooked_map(self, mission, extra_rules=None):
         ) if house.casefold() not in controlled_house_names
     ]
     enemy_names = {house.lower() for house in configured_enemies}
+    cinematic_target_houses = {
+        house.casefold()
+        for house in MISSION_ENEMY_SCALING_EXCLUDED_HOUSES.get(code, ())
+    }
     scaled_enemy_houses, phase_enemy_houses = active_hostile_enemy_houses(
-        lines, configured_enemies
+        lines, [
+            house for house in configured_enemies
+            if house.casefold() not in cinematic_target_houses
+        ],
     )
     native_helpers = [
         house for house in native_helpers if house.lower() not in enemy_names

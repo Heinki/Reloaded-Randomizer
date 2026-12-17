@@ -7,6 +7,7 @@ from randomizer.maps.ini import all_section_value_maps
 from randomizer.rewards.catalogue import (
     BUFF_TARGETS,
     canonical_rewards,
+    chrono_movement_stats,
     effective_buff_count,
     linked_buff_variant_ids,
     movement_speed_ceiling,
@@ -60,9 +61,21 @@ def _unit_fields_are_effective(
     target,
     base_values=None,
     allow_existing=False,
+    general_values=None,
 ):
     lowered = _lower_values(values)
     base_values = _lower_values(base_values)
+    if buff_type == 'speed':
+        chrono = chrono_movement_stats(base_values, general_values)
+        if chrono:
+            minimum = _numeric(lowered.get('chronominimumdelay'))
+            distance_factor = _numeric(lowered.get('chronodistancefactor'))
+            return (
+                minimum is not None and 0 <= minimum < chrono['ChronoMinimumDelay']
+            ) or (
+                'ChronoDistanceFactor' in chrono and distance_factor is not None
+                and distance_factor > chrono['ChronoDistanceFactor']
+            )
     if buff_type == 'self_healing':
         enabled = str(lowered.get('selfhealing', '')).casefold() in {
             'yes', 'true', '1',
@@ -318,6 +331,7 @@ def validate_generated_unit_buff_changes(
                         target,
                         details.get('clone_base_values', {}),
                         allow_existing=bool(target.get('linked_buff_source')),
+                        general_values=sections.get('General'),
                     )
                 )
             entry = {

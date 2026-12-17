@@ -18,6 +18,7 @@ from .reloaded_definitions import (
     _UNIT_POLICY_CONFIG,
     capped_movement_speed,
     movement_speed_ceiling,
+    upgraded_chrono_movement,
     unit_display_label,
     shared_unit_buff_ids,
 )
@@ -617,6 +618,22 @@ def buff_effect_lines(
         return value_text('Cost', stacked_cost(base, count), base, ' credits')
 
     if buff_type == 'speed':
+        chrono = target.get('chrono_movement')
+        if chrono:
+            upgraded = upgraded_chrono_movement(chrono, count)
+            minimum = upgraded['ChronoMinimumDelay']
+            base = chrono['ChronoMinimumDelay']
+            minimum_text = f'{minimum} frames'
+            if show_base_values:
+                minimum_text += f' [{base}]'
+            field = 'ChronoDistanceFactor'
+            if field not in chrono:
+                return [stacked(f'{prefix}Teleport recovery {minimum_text}')]
+            reduction = round((1 - chrono[field] / upgraded[field]) * 100)
+            return [stacked(
+                f'{prefix}Teleport recovery {minimum_text} minimum, '
+                f'{reduction}% shorter over long jumps'
+            )]
         safe_ceiling = movement_speed_ceiling(target)
         if safe_ceiling is not None:
             base_speed = int(round(float(target.get('speed', 1))))

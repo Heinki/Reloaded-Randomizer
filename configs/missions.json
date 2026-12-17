@@ -3865,6 +3865,9 @@
       }
     },
     "house_config": {},
+    "enemy_scaling_excluded_houses": {
+      "NOD10A_TS": ["Alliance House"]
+    },
     "helper_buff_excluded_houses": {},
     "country_buff_compatible_houses": {
       "GDI01A_FS": {

@@ -232,6 +232,7 @@ def _dta_rewards(root, rows, rewards, settings, country, randomized, scenario):
 
 
 def _ra2_rewards(rows, rewards, settings, country, randomized):
+    from randomizer.config.game_profile import ALLIED_SPY_RULES
     from randomizer.ui.cameos import installed_rules_registry
     from randomizer.maps.player_clones import player_unit_clone_rules, player_clone_pad_aircraft_rules
     from randomizer.maps.power_buffs import apply_power_buffs_to_unlock_rewards
@@ -280,6 +281,7 @@ def _ra2_rewards(rows, rewards, settings, country, randomized):
                 forbidden = changes.get('ForbiddenHouses', base.get('ForbiddenHouses', ''))
                 changes['ForbiddenHouses'] = ','.join(dict.fromkeys([*filter(None, forbidden.split(',')), 'RZPLAYER']))
     native_lines = IniLines(_serialize(rows).splitlines())
+    merge_ini_section_values(native_lines, {'SPY': ALLIED_SPY_RULES})
     merge_ini_section_values(native_lines, prerequisite_override_rules(native_lines, installed))
     rows = all_section_value_maps_preserve(native_lines)
     # The clone builder keeps only explicitly planned production gates.

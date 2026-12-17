@@ -2,6 +2,8 @@
 
 from math import isfinite
 
+from randomizer.rewards.reloaded_definitions import upgraded_chrono_movement
+
 from ._shared import (
     BUFF_EFFECTS,
     BUFF_TARGETS,
@@ -245,6 +247,14 @@ def apply_unit_buff_value(values, target, buff_type, count):
         base = parse_float(values.get(existing_key), 1.0)
         values[existing_key] = format_multiplier(base * multiplier)
     elif buff_type == 'speed':
+        chrono = target.get('chrono_movement')
+        if chrono:
+            upgraded = upgraded_chrono_movement(chrono, count)
+            for key, value in upgraded.items():
+                if value != chrono[key]:
+                    _remove_case_insensitive(values, key)
+                    values[key] = str(value)
+            return upgraded != chrono
         _remove_case_insensitive(values, 'Speed')
         values['Speed'] = str(capped_movement_speed(target, count))
         # The jumpjet locomotor reads a separate speed, including on
