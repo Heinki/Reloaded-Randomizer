@@ -4148,6 +4148,14 @@
     },
     "techno_base_rules": {},
     "map_section_rules": {
+      "GDI05A_FS": {
+        "Basic": {
+          "IgnoreGlobalAITriggers": "yes"
+        },
+        "AI": {
+          "NewTeamsSelector": "no"
+        }
+      },
       "ALL02_RA2": {
         "Triggers": {
           "0A30803C": "Americans,0A3876DC,Tanya Shot,0,1,1,1,0"

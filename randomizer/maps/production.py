@@ -229,6 +229,10 @@ def original_player_production_gate_rules(
         'UIName': 'NOSTR:Randomizer Original Production Gate',
         'Image': str(dummy_values.get('Image') or 'GALITE'),
         'InvisibleInGame': 'yes',
+        # INGALITE is a real light source. Disable its lighting on the
+        # production gate and support buildings derived from that template.
+        'LightIntensity': '0',
+        'LightVisibility': '0',
         'SuperWeapon': None,
         'SuperWeapon2': None,
         'TechLevel': '-1',
