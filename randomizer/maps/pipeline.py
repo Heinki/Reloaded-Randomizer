@@ -67,6 +67,7 @@ from randomizer.maps.rules import (
     mission_assistance_buff_rules,
     mission_assistance_direct_rewards,
     mission_assistance_unit_ids,
+    native_clone_sidebar_rules,
     native_variant_unit_buff_rules,
     native_variant_veterancy_rules,
     original_player_production_gate_rules,
@@ -3372,6 +3373,24 @@ def prepare_hooked_map(self, mission, extra_rules=None):
         )
         if building_prerequisite_rules:
             merge_ini_section_values(lines, building_prerequisite_rules)
+        # Use the final clone access rules, after Shop restrictions and
+        # prerequisite expansion. Native-only mission unlocks keep their
+        # existing availability when there is no buildable replacement.
+        factory_gated_clones = {}
+        for source_id, values in production_gate_rules.items():
+            if not values.get('FactoryOwners.Forbidden') or (
+                registered_techno_categories.get(source_id)
+                not in {'infantry', 'units', 'aircraft'}
+            ):
+                continue
+            clone_source = production_aliases.get(source_id, source_id)
+            if clone_source in buildable_clone_ids:
+                clone_id = clone_handled.get(clone_source, {}).get('clone_id')
+                if clone_id:
+                    factory_gated_clones[source_id] = clone_id
+        merge_ini_section_values(lines, native_clone_sidebar_rules(
+            lines, installed_rule_sections, factory_gated_clones,
+        ))
         preserved_refineries = sorted(refinery_building_ids & native_required_access_ids)
         native_miner_rules, native_miner_upgrades = native_refinery_miner_upgrade_rules(
             lines, installed_rule_sections, native_map_sections, clone_handled,

@@ -1,14 +1,19 @@
 """Player production essentials and native/clone sidebar isolation."""
 
 from ._shared import (
+    LOCKED_TECH_LEVEL,
+    all_section_value_maps,
     comma_items,
+    section_value_map,
     section_value_map_preserve,
     unique_in_order,
 )
+from .base import _collision_safe_type_id
 from .buff_values import _register_map_type
 
 
 PLAYER_ORIGINAL_PRODUCTION_GATE_ID = 'RLRPOriginalGate'
+NATIVE_SIDEBAR_LOCK_PREREQUISITE = 'RLRNativeSidebarLock'
 
 
 def _value_case_insensitive(values, key, default=None):
@@ -370,6 +375,57 @@ def original_player_production_gate_rules(
             'BuildLimit',
             _value_case_insensitive(installed_values, 'BuildLimit'),
         )
+    return rules
+
+
+def native_clone_sidebar_rules(lines, installed_sections, factory_gated_clones):
+    """Hide factory-gated originals while their player clones are buildable."""
+    rules = {}
+    for source_id, clone_id in sorted(factory_gated_clones.items()):
+        clone_values = section_value_map(lines, clone_id)
+        tech_level = clone_values.get('techlevel', '')
+        if (
+            not tech_level.isdecimal()
+            or int(tech_level) >= int(LOCKED_TECH_LEVEL)
+            or clone_values.get('buildlimit') == '0'
+            or clone_values.get('unbuildable', '').casefold() == 'yes'
+        ):
+            continue
+        # Ares can let inherited plans or captured factories satisfy a
+        # factory-owner filter. Its AI unit production skips positive
+        # prerequisite lists, so a missing building closes the player's
+        # alternate production paths without changing the scripted unit type.
+        rules[source_id] = {
+            'Prerequisite': NATIVE_SIDEBAR_LOCK_PREREQUISITE,
+            'Prerequisite.List0': NATIVE_SIDEBAR_LOCK_PREREQUISITE,
+            'Prerequisite.Lists': '0',
+            'PrerequisiteOverride': 'none',
+        }
+    if not rules:
+        return rules
+
+    # Reserve a separate unplaced type. Installed scenery can be used or
+    # transferred to the player in a campaign and would open the lock.
+    reserved_ids = {
+        name.casefold()
+        for sections in (installed_sections, all_section_value_maps(lines))
+        for name in sections
+    }
+    building_id = _collision_safe_type_id(
+        'RLRPNativeSidebarLock', 'native sidebar prerequisite', reserved_ids,
+    )
+    gate_values = section_value_map_preserve(lines, PLAYER_ORIGINAL_PRODUCTION_GATE_ID)
+    if not gate_values:
+        raise ValueError('Missing original production gate for native sidebar isolation.')
+    _register_map_type(rules, lines, installed_sections, 'BuildingTypes', building_id)
+    rules[building_id] = {
+        **gate_values,
+        'Name': 'Randomizer Native Sidebar Lock',
+        'UIName': 'NOSTR:Randomizer Native Sidebar Lock',
+    }
+    rules['GenericPrerequisites'] = {
+        NATIVE_SIDEBAR_LOCK_PREREQUISITE: building_id,
+    }
     return rules
 
 

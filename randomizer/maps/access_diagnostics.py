@@ -15,6 +15,7 @@ from randomizer.maps.houses import (
     player_house_from_map,
 )
 from randomizer.maps.ini import all_section_value_maps, parse_action_groups, section_lines
+from randomizer.maps.production import NATIVE_SIDEBAR_LOCK_PREREQUISITE
 from randomizer.missions.access import PRODUCTION_LOOKUP, mission_production_buildings
 from randomizer.missions.houses import mission_player_production_houses
 from randomizer.rewards.catalogue import (
@@ -91,6 +92,13 @@ def _positive_production_entry(
     except (TypeError, ValueError):
         pass
     if values.get('unbuildable', '').lower() == 'yes':
+        return False
+    primary = values.get('prerequisite.list0', values.get('prerequisite', ''))
+    if (
+        primary.casefold() == NATIVE_SIDEBAR_LOCK_PREREQUISITE.casefold()
+        and values.get('prerequisite.lists') == '0'
+        and values.get('prerequisiteoverride', '').casefold() in {'', 'none', '<none>'}
+    ):
         return False
 
     def identities(key):
