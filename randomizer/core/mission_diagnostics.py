@@ -19,6 +19,11 @@ MAX_REPORTS = 5
 MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_REPORT_BYTES = 32 * 1024 * 1024
 MAX_LOG_BYTES = 2 * 1024 * 1024
+SYRINGE_LOG = GAME_ROOT / 'syringe.log'
+SYRINGE_GAME_START = 'SyringeDebugger::Run: Running process to debug.'
+SYRINGE_GAME_EXIT = re.compile(
+    r'SyringeDebugger::Run: Done with exit code ([0-9A-Fa-f]{1,8}) \((\d+)\)\.'
+)
 
 
 def _exception_files():
@@ -48,8 +53,25 @@ def _signature(path):
 
 
 def mission_diagnostic_baseline():
-    """Identify old exception files so they cannot be blamed on this launch."""
-    return {str(path): _signature(path) for path in _exception_files()}
+    """Identify existing engine diagnostics before starting Syringe."""
+    baseline = {str(path): _signature(path) for path in _exception_files()}
+    if SYRINGE_LOG.is_file():
+        baseline[str(SYRINGE_LOG)] = _signature(SYRINGE_LOG)
+    return baseline
+
+
+def _syringe_game_exit_code(data):
+    """Read the engine status from the latest complete Syringe launch."""
+    _previous, start, launch = data.decode('ascii', errors='replace').rpartition(
+        SYRINGE_GAME_START
+    )
+    matches = SYRINGE_GAME_EXIT.findall(launch) if start else []
+    if matches:
+        hex_code, decimal_code = matches[-1]
+        exit_code = int(hex_code, 16)
+        if exit_code == int(decimal_code):
+            return exit_code
+    return None
 
 
 def preserve_mission_report(attempt, hook, returncode):
@@ -101,6 +123,7 @@ def preserve_mission_report(attempt, hook, returncode):
                 'truncated': size > len(data),
                 'sha256': hashlib.sha256(data).hexdigest(),
             })
+            return data
         except OSError as exc:
             metadata['skipped'].append({'file': name, 'error': str(exc)})
 
@@ -115,8 +138,20 @@ def preserve_mission_report(attempt, hook, returncode):
         copy_file(path, path.name)
     copy_file(DEBUG_LOG, 'debug.log', tail=True)
     copy_file(LAUNCHER_LOG, 'launcher.log', tail=True)
-    copy_file(GAME_ROOT / 'syringe.log', 'syringe.log', tail=True)
     baseline = attempt.get('exception_baseline')
+    syringe_log = copy_file(SYRINGE_LOG, 'syringe.log', tail=True)
+    if syringe_log and baseline is not None:
+        try:
+            current_log = _signature(SYRINGE_LOG) != baseline.get(str(SYRINGE_LOG))
+        except OSError:
+            current_log = False
+        if current_log:
+            game_exit_code = _syringe_game_exit_code(syringe_log)
+            if game_exit_code is not None:
+                metadata['game_exit_code'] = f'0x{game_exit_code:08X}'
+                if game_exit_code >= 0xC0000000:
+                    metadata['outcome'] = 'engine_crash'
+                    metadata['note'] = 'Syringe recorded an engine exception exit code.'
     try:
         for index, path in enumerate(sorted(_exception_files())):
             if baseline is None or baseline.get(str(path)) != _signature(path):

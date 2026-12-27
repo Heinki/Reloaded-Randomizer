@@ -263,6 +263,9 @@ def prepare_hooked_map(self, mission, extra_rules=None):
         set(MISSION_NATIVE_TECHNO_CLONE_EXCLUSIONS.get(code, ()))
         | original_mcv_access_ids
     )
+    native_direct_buff_exclusions = MISSION_NATIVE_DIRECT_BUFF_EXCLUSIONS.get(
+        code, ()
+    )
     native_required_access_ids = {
         str(section).upper()
         for section in MISSION_REQUIRED_ACCESS_RULES.get(code, {})
@@ -1582,6 +1585,10 @@ def prepare_hooked_map(self, mission, extra_rules=None):
         for type_id in type_ids:
             if str(type_id).strip():
                 registered_techno_categories[str(type_id).strip().upper()] = category
+    native_country_veteran_types = {
+        type_id: category for type_id, category in registered_techno_categories.items()
+        if type_id not in native_direct_buff_exclusions
+    }
     experimental_house_buffs = bool(generation_config.get('experimental_house_buffs', False))
     safe_player_country_buffs = bool(generation_config.get('safe_player_country_buffs', True))
     require_unlocked_access_for_buffs = self.randomize_unit_access_enabled()
@@ -1598,7 +1605,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             share_basic_equivalent_buffs=share_basic_equivalent_buffs,
             unit_specific_mode=chaos_unit_specific_buffs,
             excluded_buff_types=direct_only_country_buff_types,
-            registered_techno_categories=registered_techno_categories,
+            registered_techno_categories=native_country_veteran_types,
         )
         if house_buffs:
             buff_summary = ', '.join(f'{key}={value}' for key, value in sorted(house_buffs.items()))
@@ -1614,7 +1621,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             unit_specific_mode=chaos_unit_specific_buffs,
             excluded_player_houses=excluded_player_houses,
             excluded_buff_types=direct_only_country_buff_types,
-            registered_techno_categories=registered_techno_categories,
+            registered_techno_categories=native_country_veteran_types,
         )
         if house_rule_sections:
             merge_ini_section_values(lines, house_rule_sections)
@@ -2489,6 +2496,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             )
             if clone_id
         )
+        scripted_veteran_ids.difference_update(native_direct_buff_exclusions)
         for native_variant_buff_config in MISSION_NATIVE_VARIANT_BUFF_RULES.get(code, ()):
             source_unit_id = native_variant_buff_config['source_unit']
             native_variant_ids = native_variant_buff_config['native_units']
@@ -2588,9 +2596,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             starting_cloak_ids=(
                 native_starting_plan.untagged_mobile_type_ids - scripted_story_unit_ids
             ),
-            excluded_unit_ids=MISSION_NATIVE_DIRECT_BUFF_EXCLUSIONS.get(
-                code, ()
-            ),
+            excluded_unit_ids=native_direct_buff_exclusions,
             excluded_player_houses=excluded_player_houses,
         )
         if weapon_rule_sections:
@@ -3513,9 +3519,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
             share_basic_equivalent_buffs=share_basic_equivalent_buffs,
             unit_specific_mode=chaos_unit_specific_buffs,
             global_production_unit_ids=buildable_clone_ids,
-            excluded_unit_ids=MISSION_NATIVE_DIRECT_BUFF_EXCLUSIONS.get(
-                code, ()
-            ),
+            excluded_unit_ids=native_direct_buff_exclusions,
         )
         if buff_validation['requested_effects']:
             self.append_log(

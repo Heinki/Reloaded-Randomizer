@@ -4134,7 +4134,9 @@
     "unsafe_static_provider_superweapon_ids": {
       "SOV01": ["PsychicDominatorSpecial"]
     },
-    "native_runtime_weapon_preserve_ids": {},
+    "native_runtime_weapon_preserve_ids": {
+      "GDI01A_TS": ["TSVulcanTower"]
+    },
     "native_runtime_identity_preserve_ids": {
       "YUR04": ["PCV", "YACNST"]
     },
@@ -4277,6 +4279,32 @@
         }
       },
       "GDI06A_TS": {
+        "Structures": {
+          "80": "NodCountry House,CA0014,256,48,39,0,RLRREGTAG1,0,0,1,0,0,None,None,None,0,1",
+          "81": "NodCountry House,CA0014,256,40,66,0,RLRREGTAG2,0,0,1,0,0,None,None,None,0,1"
+        },
+        "Tags": {
+          "07B80740": "0,Regulators,07B866F0",
+          "RLRREGTAG1": "0,Regulator by construction yard,RLRREG1",
+          "RLRREGTAG2": "0,Regulator by barracks,RLRREG2"
+        },
+        "Triggers": {
+          "RLRREG1": "NodCountry,<none>,Regulator by construction yard,0,1,1,1,0",
+          "RLRREG2": "NodCountry,<none>,Regulator by barracks,0,1,1,1,0"
+        },
+        "Events": {
+          "07B866F0": "2,36,0,8,36,0,9",
+          "RLRREG1": "1,48,0,0",
+          "RLRREG2": "1,48,0,0"
+        },
+        "Actions": {
+          "RLRREG1": "1,56,0,8,0,0,0,0,A",
+          "RLRREG2": "1,56,0,9,0,0,0,0,A"
+        },
+        "VariableNames": {
+          "8": "North regulator down,0",
+          "9": "South regulator down,0"
+        },
         "09713F50": {
           "Full": "yes"
         },
@@ -4293,7 +4321,9 @@
         }
       }
     },
-    "native_direct_buff_exclusions": {},
+    "native_direct_buff_exclusions": {
+      "GDI01A_TS": ["GAVULC"]
+    },
     "native_variant_buff_rules": {},
     "native_tech_unlock_ids": {},
     "native_tech_unlock_keep_source_disabled_ids": {},
