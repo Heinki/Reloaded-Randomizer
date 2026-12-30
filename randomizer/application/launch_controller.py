@@ -1092,7 +1092,12 @@ class LaunchController:
                 else None
             ),
         )
-        messagebox.showerror('Launch Failed', 'Failed to write launch files. See log for details.')
+        messagebox.showerror(
+            'Launch Failed',
+            f'Could not prepare mission {mission["code"]}. See the launcher log for details.'
+            if mission and mission.get('code')
+            else 'Could not prepare the mission. See the launcher log for details.',
+        )
         finish_context = getattr(
             self, 'finish_progression_launch_context', None
         )

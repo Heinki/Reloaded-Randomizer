@@ -3347,6 +3347,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
         )
 
     starting_miner_replacements = {}
+    sidebar_locked_ids = set()
     power_bonus_report = {}
     if launch_active:
         targeting_clone_rules = resolved_superweapon_targeting_clone_rules(
@@ -3394,9 +3395,11 @@ def prepare_hooked_map(self, mission, extra_rules=None):
                 clone_id = clone_handled.get(clone_source, {}).get('clone_id')
                 if clone_id:
                     factory_gated_clones[source_id] = clone_id
-        merge_ini_section_values(lines, native_clone_sidebar_rules(
+        sidebar_rules = native_clone_sidebar_rules(
             lines, installed_rule_sections, factory_gated_clones,
-        ))
+        )
+        merge_ini_section_values(lines, sidebar_rules)
+        sidebar_locked_ids = factory_gated_clones.keys() & sidebar_rules.keys()
         preserved_refineries = sorted(refinery_building_ids & native_required_access_ids)
         native_miner_rules, native_miner_upgrades = native_refinery_miner_upgrade_rules(
             lines, installed_rule_sections, native_map_sections, clone_handled,
@@ -3612,6 +3615,7 @@ def prepare_hooked_map(self, mission, extra_rules=None):
     identity_validation = validate_authored_identity_contract(
         identity_contract, lines,
         allowed_positioned_replacements=starting_miner_replacements,
+        sidebar_locked_ids=sidebar_locked_ids,
     )
     merge_ini_section_values(lines, deferred_cabal_production_rules(
         installed_rule_sections, all_section_value_maps(lines),

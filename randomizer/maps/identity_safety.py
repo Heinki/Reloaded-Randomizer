@@ -15,6 +15,7 @@ from randomizer.maps.ini import (
     all_section_value_maps,
     section_value_map_preserve,
 )
+from randomizer.maps.prerequisites import NATIVE_SIDEBAR_LOCK_PREREQUISITE
 
 
 TECHNO_REGISTRY_SECTIONS = (
@@ -156,7 +157,9 @@ def capture_authored_identity_contract(lines, installed_sections):
     )
 
 
-def validate_authored_identity_contract(contract, lines, allowed_positioned_replacements=None):
+def validate_authored_identity_contract(
+    contract, lines, allowed_positioned_replacements=None, *, sidebar_locked_ids=(),
+):
     """Reject changed terrain and removed or renamed authored identities."""
     # Terrain and packed tile/overlay data are never randomizer inputs to
     # mutate. Fail before launch if a rule merge changes them, including the
@@ -221,8 +224,8 @@ def validate_authored_identity_contract(contract, lines, allowed_positioned_repl
         ):
             # Production shortcut normalization moves each OR member into a
             # singleton alternate path. Accept that equivalent reference move
-            # only while the shortcut is disabled and the path is active;
-            # a member buried in an AND list does not preserve its shortcut.
+            # only while the shortcut is disabled and the path is active.
+            # Sidebar isolation may add its lock to that singleton path.
             values_by_lower = {
                 str(key).casefold(): value for key, value in values.items()
             }
@@ -230,7 +233,13 @@ def validate_authored_identity_contract(contract, lines, allowed_positioned_repl
             for index in range(1, count + 1):
                 members = comma_items(values_by_lower.get(
                     f'prerequisite.list{index}', ''
-                ))
+                ).split(';', 1)[0])
+                if (
+                    reference.section.upper() in sidebar_locked_ids
+                    and len(members) == 2
+                    and members[-1].casefold() == NATIVE_SIDEBAR_LOCK_PREREQUISITE.casefold()
+                ):
+                    members.pop()
                 if len(members) == 1:
                     current_counts.update(_identity_tokens(members[0], techno_ids))
         replacement = allowed_positioned_replacements.get(

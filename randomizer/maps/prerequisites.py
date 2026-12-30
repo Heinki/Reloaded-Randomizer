@@ -7,6 +7,17 @@ from randomizer.core.collections import comma_items, unique_in_order
 from randomizer.maps.ini import all_section_value_maps
 
 
+NATIVE_SIDEBAR_LOCK_PREREQUISITE = 'RLRNativeSidebarLock'
+
+
+def active_prerequisite_paths(values):
+    """Return the effective base prerequisite and enabled alternative lists."""
+    primary = 'prerequisite.list0' if 'prerequisite.list0' in values else 'prerequisite'
+    count = int(values.get('prerequisite.lists', '0'))
+    fields = [primary] + [f'prerequisite.list{index}' for index in range(1, count + 1)]
+    return {field: comma_items(values.get(field, '')) for field in fields}
+
+
 def prerequisite_index_safety_rules(lines, installed_sections):
     """Keep Reloaded's AI from interpreting TechnoType indices as buildings.
 
@@ -124,19 +135,14 @@ def prerequisite_override_rules(lines, installed_sections):
 
 def expand_prerequisite_paths(values, replacements):
     """Add full AND paths, retaining every factory/support requirement."""
-    paths = [comma_items(values.get('prerequisite.list0', values.get('prerequisite', '')))]
-    extra_lists = int(values.get('prerequisite.lists', '0'))
-    paths.extend(
-        comma_items(values.get(f'prerequisite.list{index}', ''))
-        for index in range(1, extra_lists + 1)
-    )
+    paths = active_prerequisite_paths(values).values()
     # An empty active path already permits production. Do not replace it with
     # a restrictive List0 or activate an authored but disabled extra list.
     if any(not path for path in paths):
         return {}
     seen = {tuple(item.upper() for item in path) for path in paths}
     rules = {}
-    next_index = extra_lists + 1
+    next_index = len(paths)
     for path in paths:
         choices = [(item, *replacements.get(item.upper(), ())) for item in path]
         for alternate in product(*choices):

@@ -4,16 +4,15 @@ from ._shared import (
     LOCKED_TECH_LEVEL,
     all_section_value_maps,
     comma_items,
-    section_value_map,
     section_value_map_preserve,
     unique_in_order,
 )
 from .base import _collision_safe_type_id
 from .buff_values import _register_map_type
+from .prerequisites import NATIVE_SIDEBAR_LOCK_PREREQUISITE, active_prerequisite_paths
 
 
 PLAYER_ORIGINAL_PRODUCTION_GATE_ID = 'RLRPOriginalGate'
-NATIVE_SIDEBAR_LOCK_PREREQUISITE = 'RLRNativeSidebarLock'
 
 
 def _value_case_insensitive(values, key, default=None):
@@ -380,9 +379,14 @@ def original_player_production_gate_rules(
 
 def native_clone_sidebar_rules(lines, installed_sections, factory_gated_clones):
     """Hide factory-gated originals while their player clones are buildable."""
+    if not factory_gated_clones:
+        return {}
+    installed_by_upper = {name.upper(): values for name, values in installed_sections.items()}
+    map_sections = all_section_value_maps(lines)
+    map_by_upper = {name.upper(): values for name, values in map_sections.items()}
     rules = {}
     for source_id, clone_id in sorted(factory_gated_clones.items()):
-        clone_values = section_value_map(lines, clone_id)
+        clone_values = map_by_upper.get(clone_id.upper(), {})
         tech_level = clone_values.get('techlevel', '')
         if (
             not tech_level.isdecimal()
@@ -393,13 +397,18 @@ def native_clone_sidebar_rules(lines, installed_sections, factory_gated_clones):
             continue
         # Ares can let inherited plans or captured factories satisfy a
         # factory-owner filter. Its AI unit production skips positive
-        # prerequisite lists, so a missing building closes the player's
-        # alternate production paths without changing the scripted unit type.
+        # prerequisite lists. Require the lock alongside each existing path,
+        # including shortcuts already normalized to alternate lists.
+        source_values = {
+            key.lower(): value for key, value in installed_by_upper.get(source_id, {}).items()
+        }
+        source_values.update(map_by_upper.get(source_id, {}))
         rules[source_id] = {
-            'Prerequisite': NATIVE_SIDEBAR_LOCK_PREREQUISITE,
-            'Prerequisite.List0': NATIVE_SIDEBAR_LOCK_PREREQUISITE,
-            'Prerequisite.Lists': '0',
-            'PrerequisiteOverride': 'none',
+            field: ','.join([
+                *(item for item in members if item.casefold() not in {'none', '<none>'}),
+                NATIVE_SIDEBAR_LOCK_PREREQUISITE,
+            ])
+            for field, members in active_prerequisite_paths(source_values).items()
         }
     if not rules:
         return rules
@@ -408,7 +417,7 @@ def native_clone_sidebar_rules(lines, installed_sections, factory_gated_clones):
     # transferred to the player in a campaign and would open the lock.
     reserved_ids = {
         name.casefold()
-        for sections in (installed_sections, all_section_value_maps(lines))
+        for sections in (installed_sections, map_sections)
         for name in sections
     }
     building_id = _collision_safe_type_id(
