@@ -215,6 +215,7 @@ class ShopController(ShopPolishController):
         self._shop_permanent_power_buff_refundable = {}
         self._shop_permanent_power_buff_target_ids = {}
         self._shop_setup_eligible_reward_ids = set()
+        self._shop_rendered_panels = set()
         self._shop_pending_loadout_selection = set()
         self._shop_current_loadout_targets = {}
         self._shop_loadout_details = {}
@@ -1028,11 +1029,47 @@ class ShopController(ShopPolishController):
         self._shop_setup_dirty = True
         self.refresh_visible_shop_setup()
         self.sync_shop_ap_panel()
+        self._shop_rendered_panels.clear()
         self.refresh_visible_shop_panel()
         self.refresh_shop_settings_controls()
         if hasattr(self, 'shop_debug_mission_combo'):
             self.refresh_shop_debug_completion_choices()
         self.refresh_progress_view()
+        self._shop_workspace_signature = self.shop_workspace_signature()
+
+    def shop_workspace_signature(self):
+        """Detect external changes without reloading the same run on every visit."""
+        paths = self.shop_repository.paths
+        stamps = []
+        for path in (paths.profile, paths.run, paths.transaction):
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                stamps.append(None)
+            except OSError:
+                # A failed stat cannot establish that the saved run is current.
+                return None
+            else:
+                stamps.append((stat.st_mtime_ns, stat.st_size))
+        return paths, stamps, self.archipelago_shop_context()
+
+    def refresh_shop_tab_if_changed(self):
+        if self.workspace_tabs.select() != str(self.shop_tab):
+            return
+        signature = self.shop_workspace_signature()
+        if signature is None or signature != self.__dict__.get('_shop_workspace_signature'):
+            self.refresh_shop_mode()
+        else:
+            self.refresh_visible_shop_panel()
+
+    def refresh_shop_artwork(self):
+        """Resolve placeholder icons without reloading the run or mission cards."""
+        if not self.__dict__.pop('_shop_artwork_pending', False):
+            return
+        self._shop_setup_dirty = True
+        self._shop_rendered_panels.clear()
+        self.refresh_visible_shop_setup()
+        self.refresh_visible_shop_panel()
 
     def refresh_visible_shop_panel(self, _event=None):
         """Rebuild only the selected Shop panel from the current run."""
@@ -1042,6 +1079,8 @@ class ShopController(ShopPolishController):
         ):
             return
         panel = self.shop_panels.select()
+        if panel in self._shop_rendered_panels:
+            return
         if panel == str(self.shop_run_panel):
             self.refresh_shop_catalogue()
         elif panel == str(self.shop_loadout_panel):
@@ -1055,6 +1094,7 @@ class ShopController(ShopPolishController):
             self._refresh_archipelago_shop_purchases()
         elif panel in (str(self.shop_summary_panel), str(self.shop_history_panel)):
             self._refresh_shop_history()
+        self._shop_rendered_panels.add(panel)
 
     def refresh_visible_shop_setup(self):
         if (
@@ -1169,6 +1209,7 @@ class ShopController(ShopPolishController):
         self._shop_cameo_retry_after_id = self.after(1000, retry)
 
     def _prepare_shop_unit_cameos(self, item_ids):
+        misses = self._cameo_loader.misses
         item_ids = tuple(str(item_id) for item_id in item_ids)
         unit_by_item = {
             item_id: self._shop_unit_id_for_item(item_id)
@@ -1258,6 +1299,8 @@ class ShopController(ShopPolishController):
             self._schedule_shop_cameo_retry()
         else:
             self._shop_cameo_retry_count = 0
+        if self._cameo_loader.misses != misses:
+            self._shop_artwork_pending = True
         return {
             item_id: (
                 self._shop_cameo_images.get(
