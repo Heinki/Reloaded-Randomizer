@@ -40,6 +40,7 @@ from ._dependencies import (
     choice_label_from_ini,
     controlled_tech_ids,
     deploy_generated_unit_art,
+    generated_animation_art_required,
     extract_mix_files_sync,
     extract_mix_members,
     is_generated_hooked_map,
@@ -1181,17 +1182,27 @@ class LaunchController:
                         'Prepared native campaign sidebar backgrounds: '
                         + ', '.join(path.name for path in backgrounds) + '.'
                     )
+                needs_generated_animation_art = generated_animation_art_required(
+                    hook['root_map']
+                )
                 try:
                     art_path, art_aliases = deploy_generated_unit_art(
-                        hook['root_map']
+                        hook['root_map'],
+                        generated_animation_art=needs_generated_animation_art,
                     )
-                    if art_path:
+                    if needs_generated_animation_art:
+                        self.append_log(
+                            'Prepared generated animation rules and art.'
+                        )
+                    elif art_path:
                         self.append_log(
                             'Prepared temporary unit cameo art for: '
                             + ', '.join(sorted(art_aliases))
                             + '.'
                         )
                 except Exception:
+                    if needs_generated_animation_art:
+                        raise
                     self.append_log(
                         'Could not prepare temporary unit cameo art; '
                         'existing custom art was left untouched.',

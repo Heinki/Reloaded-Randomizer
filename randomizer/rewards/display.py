@@ -3,6 +3,7 @@
 import re
 
 from randomizer.config.game_profile import DEFERRED_CONTENT_FACTIONS
+from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES
 
 from .reloaded_definitions import (
     BUFF_EFFECTS,
@@ -184,8 +185,16 @@ HOUSE_CATEGORY_SUFFIXES = {
 # CountryType Veteran* lists because the engine exposes no per-type equivalent.
 HOUSE_SCOPED_BUFF_TYPES = {'production', 'veteran'}
 HOUSE_WIDE_BUFF_TYPES = {'production'}
-WEAPON_STAT_BUFF_TYPES = {'damage', 'range', 'reload'}
+WEAPON_STAT_BUFF_TYPES = {
+    'damage', 'range', 'reload', 'enhanced_burst',
+    'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
+}
+WEAPON_STAT_BUFF_TYPES |= ON_KILL_BUFF_TYPES
 UNIT_STAT_BUFF_TYPES = {
+    'point_defense', 'extended_interception',
+    'tiberium_infusion', 'radiation_shielding',
+    'cybernetic_shielding', 'psychic_firewall',
+    'emergency_ejection', 'double_crew', 'emergency_reserves',
     'health', 'sight', 'ammo', 'storage', 'income',
     'passenger_capacity', 'open_topped',
     'self_healing', 'self_healing_cap', 'self_healing_rate', 'cloak', 'sensors',
@@ -386,7 +395,10 @@ def _uncached_buff_stack_limit(reward):
             for stacks in range(1, 257):
                 if capped_movement_speed(target, stacks) >= safe_ceiling:
                     return stacks
-    if buff_type in {'open_topped', 'cloak', 'sensors', 'veteran'}:
+    if buff_type in {
+        'open_topped', 'cloak', 'sensors', 'veteran',
+        'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
+    }:
         return 1
     return None
 
@@ -556,6 +568,17 @@ def buff_effect_lines(
             return text
         return f'{text} · {stack_label(count, limit)}'
 
+    native_flag_text = {
+        'point_defense': 'Projectile interception within 7 cells',
+        'extended_interception': 'Projectile interception within 10 cells',
+        'tiberium_infusion': 'Tiberium field healing enabled',
+        'radiation_shielding': 'Radiation immunity enabled',
+        'cybernetic_shielding': 'EMP immunity enabled',
+        'psychic_firewall': 'Psionic control immunity enabled',
+    }.get(buff_type)
+    if native_flag_text:
+        return [stacked(f'{prefix}{native_flag_text}')]
+
     def number(value):
         return f'{value:,.6f}'.rstrip('0').rstrip('.')
 
@@ -671,6 +694,13 @@ def buff_effect_lines(
             else 'Simultaneous unit limit'
         )
         return value_text(subject, base_limit + count, base_limit)
+    if buff_type == 'enhanced_burst':
+        return weapon_text('Burst size', 'burst', lambda base: int(base) + 1)
+    if buff_type in {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}:
+        percent = 40 if buff_type == 'cryogenic_ammunition_ii' else 20
+        return [f'Movement slow: {percent}% for 21 frames (one stack)']
+    if buff_type == 'target_painter':
+        return ['Painted target damage taken: +100% for 20 frames']
     if buff_type == 'damage':
         return weapon_text('Damage', 'damage', lambda base: stacked_weapon_damage(base, count))
 

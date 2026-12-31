@@ -9,7 +9,8 @@ part of the runtime catalogue.
 from randomizer.config.static import load_static_config
 from randomizer.config.game_profile import CONTENT_FACTIONS, SHARED_TECH_GROUP
 from randomizer.config.tuning import (
-    BUFF_EFFECTS, PSI_WAVE_WEAPON_IDS, REWARD_PLANNING, stacking_multiplier,
+    BUFF_EFFECTS, PSI_WAVE_WEAPON_IDS, REWARD_PLANNING,
+    REVIEWED_WEAPON_BUFF_ALLOWLISTS, stacking_multiplier,
 )
 from randomizer.content.ammo import UNLIMITED_AMMO_THRESHOLD, has_upgradeable_ammo
 from randomizer.content.healing import self_healing_metadata
@@ -25,6 +26,9 @@ from randomizer.content.variants import (
 )
 from randomizer.rewards.enemy_scaling import build_enemy_reward_pool
 from randomizer.rewards.power_buff_definitions import build_power_buff_rewards
+from randomizer.rewards.on_kill import (
+    ON_KILL_VARIANTS, on_kill_buff_definitions,
+)
 
 
 _CONTENT = load_static_config('rewards/reloaded_content_catalogue.json')['content']
@@ -158,6 +162,64 @@ def _number(values, key, default=None):
         return default
 
 
+def _interceptor_weapon_metadata(native_values, weapons):
+    """Resolve the native interceptor slot and verify its projectile bands."""
+    yes = {'yes', 'true', '1'}
+    enabled = str(native_values.get('Interceptor', 'no')).strip().casefold() in yes
+    native_index = _number(native_values, 'Interceptor.Weapon', None)
+
+    def inspect(index, *, stock=False):
+        slot = 'Primary' if index == 0 else 'Secondary' if index == 1 else ''
+        weapon_id = str(native_values.get(slot, '') if slot else '').strip().upper()
+        weapon_name = _RULE_NAMES.get(weapon_id)
+        weapon_values = _RULES.get(weapon_name, {}) if weapon_name else {}
+        projectile_id = str(weapon_values.get('Projectile', '')).strip().upper()
+        projectile_name = _RULE_NAMES.get(projectile_id)
+        projectile_values = _RULES.get(projectile_name, {}) if projectile_name else {}
+        supports_aa = str(projectile_values.get('AA', 'no')).strip().casefold() in yes
+        supports_ag = str(projectile_values.get('AG', 'no')).strip().casefold() in yes
+        stats = weapons.get(weapon_id, {})
+        weapon_range = float(stats.get('range') or 0)
+        eligible = bool(weapon_id and weapon_range > 0 and (supports_aa or supports_ag))
+        if eligible and not stock:
+            warhead_id = str(weapon_values.get('Warhead', '')).strip().upper()
+            warhead_name = _RULE_NAMES.get(warhead_id)
+            warhead = _RULES.get(warhead_name, {}) if warhead_name else {}
+            eligible = bool(warhead and float(stats.get('damage') or 0) > 0)
+            eligible = eligible and not any(
+                str(values.get(flag, 'no')).strip().casefold() in yes
+                for values, flags in (
+                    (weapon_values, ('Spawner', 'AreaFire', 'Suicide', 'ElectricAssault')),
+                    (warhead, ('MindControl', 'Temporal', 'Airstrike', 'IsLocomotor')),
+                )
+                for flag in flags
+            )
+        return {
+            'index': index,
+            'weapon_range': weapon_range,
+            'supported': eligible,
+        }
+
+    if enabled:
+        # An authored interceptor owns its slot. Never silently change that
+        # native targeting behavior when applying the range reward.
+        index = int(native_index) if native_index is not None else 0
+        selected = inspect(index, stock=True)
+    else:
+        primary, secondary = inspect(0), inspect(1)
+        selected = max(
+            (primary, secondary),
+            key=lambda slot: (
+                slot['supported'], slot['weapon_range'],
+                slot['index'] == native_index,
+            ),
+        )
+    return {
+        'enabled': enabled,
+        **selected,
+    }
+
+
 def chrono_movement_stats(values, general_values=None):
     """Resolve self-teleport phase-in timing for units that only teleport."""
     unit = {key.casefold(): value for key, value in values.items()}
@@ -195,6 +257,51 @@ _BALANCE_BY_ID = {
     str(target['id']).upper(): target
     for target in _BALANCE['buff_targets']
 }
+
+
+def _survivor_roll_rosters():
+    """Build faction-local, reviewed land-unit pools for four death draws."""
+    rosters = {
+        faction: {'tier_1': [], 'tier_2': [], 'tier_3': [], 'hero': []}
+        for faction in CONTENT_FACTIONS
+    }
+    for category, record in _RUNTIME_RECORDS:
+        if (
+            category not in {'infantry', 'vehicles'}
+            or record.get('naval')
+            or record.get('trainable') is False
+        ):
+            continue
+        unit_id = str(record['id']).upper()
+        native_name = _RULE_NAMES.get(unit_id)
+        native = _RULES.get(native_name, {}) if native_name else {}
+        balance = _BALANCE_BY_ID.get(unit_id, {})
+        if not native or not any(
+            weapon.get('source_present') and float(weapon.get('damage') or 0) > 0
+            for weapon in balance.get('weapons', ())
+        ):
+            continue
+        tech_level = _number(native, 'TechLevel', 1)
+        if tech_level < 0:
+            continue
+        if tech_level <= 2:
+            tier = 'tier_1'
+        elif tech_level <= 6:
+            tier = 'tier_2'
+        else:
+            tier = 'tier_3'
+        build_limit = _number(native, 'BuildLimit', record.get('build_limit'))
+        pool = 'hero' if build_limit is not None and build_limit > 0 else tier
+        for faction in _approved_factions(record):
+            rosters[faction][pool].append(unit_id)
+    return {
+        faction: {tier: tuple(sorted(ids))[:4] for tier, ids in pools.items()}
+        for faction, pools in rosters.items()
+        if all(pools[tier] for tier in ('tier_1', 'tier_2', 'tier_3', 'hero'))
+    }
+
+
+SURVIVOR_ROLL_ROSTERS = _survivor_roll_rosters()
 _CATEGORY_MAP = {
     'infantry': 'infantry',
     'vehicles': 'units',
@@ -243,7 +350,7 @@ for _category, _record in _records():
             continue
         _weapon_stats = {
             field: _weapon.get(field)
-            for field in ('damage', 'rof', 'range')
+            for field in ('damage', 'rof', 'range', 'burst')
             if _weapon.get(field) is not None
         }
         if _weapon_stats:
@@ -256,6 +363,8 @@ for _category, _record in _records():
                 if _radius is not None:
                     _weapon_stats['psi_wave_radius'] = _radius
             _weapons[_weapon_id] = _weapon_stats
+    _interceptor_metadata = _interceptor_weapon_metadata(_native, _weapons)
+    _interceptor_guard_range = _number(_native, 'Interceptor.GuardRange', 7)
     _target = {
         'category': _runtime_category,
         'label': _unit_label,
@@ -270,6 +379,18 @@ for _category, _record in _records():
         'guard_range': _number(
             _native, 'GuardRange', _stats.get('sight') or 1
         ),
+        'interceptor': _interceptor_metadata['enabled'],
+        'interceptor_guard_range': _interceptor_guard_range,
+        'interceptor_guard_ranges': [
+            _interceptor_guard_range,
+            _number(_native, 'Interceptor.VeteranGuardRange',
+                    _interceptor_guard_range),
+            _number(_native, 'Interceptor.EliteGuardRange',
+                    _interceptor_guard_range),
+        ],
+        'interceptor_weapon': _interceptor_metadata['index'],
+        'interceptor_weapon_range': _interceptor_metadata['weapon_range'],
+        'interceptor_projectile_supported': _interceptor_metadata['supported'],
         'trainable': bool(_stats.get('trainable', True)),
         'weapons': _weapons,
         'allowed_buff_types': [],
@@ -299,6 +420,106 @@ for _category, _record in _records():
         buff_type for buff_type in _approved_types
         if _unit_id not in MANDATORY_EXCLUDED_BUFF_TYPE_IDS.get(buff_type, ())
     }
+    # These effects use documented TechnoType flags from the installed
+    # Reloaded rules. Add only where the native unit has not already got the
+    # capability, so reward text and generated clone changes remain meaningful.
+    _native_flag_buffs = {
+        'radiation_shielding': 'ImmuneToRadiation',
+        'cybernetic_shielding': 'ImmuneToEMP',
+        'psychic_firewall': 'ImmuneToPsionics',
+    }
+    for _buff_id, _flag in _native_flag_buffs.items():
+        _has_explicit_flag = any(
+            str(name).casefold() == _flag.casefold() for name in _native
+        )
+        if str(_native.get(_flag, 'no')).strip().casefold() not in {
+            'yes', 'true', '1',
+        }:
+            _emp_immune_by_default = (
+                _runtime_category == 'infantry'
+                and str(_native.get('Cyborg', 'no')).strip().casefold()
+                not in {'yes', 'true', '1'}
+            ) or (
+                _runtime_category in {'units', 'aircraft'}
+                and str(_native.get('Organic', 'no')).strip().casefold()
+                in {'yes', 'true', '1'}
+            ) or _runtime_category == 'defenses'
+            if _buff_id != 'cybernetic_shielding' or (
+                _has_explicit_flag or not _emp_immune_by_default
+            ):
+                _approved_types.add(_buff_id)
+    _weapon_ids = {str(weapon).upper() for weapon in _weapons}
+    for _buff_id in (
+        'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
+    ):
+        if any(
+            weapon_id in REVIEWED_WEAPON_BUFF_ALLOWLISTS[_buff_id]
+            and float(stats.get('damage') or 0) > 0
+            for weapon_id, stats in _weapons.items()
+        ):
+            _approved_types.add(_buff_id)
+    if (
+        _runtime_category in {'infantry', 'units'}
+        and not _record.get('naval')
+        and str(_native.get('TiberiumHeal', 'no')).strip().casefold()
+        not in {'yes', 'true', '1'}
+        and str(_RULES.get('General', {}).get('TiberiumHealEnabled', 'no'))
+        .strip().casefold() in {'yes', 'true', '1'}
+    ):
+        _approved_types.add('tiberium_infusion')
+    if (
+        _weapons and _target['interceptor_projectile_supported']
+        and _target['interceptor_weapon_range'] >= 7
+        and not _target['interceptor']
+    ):
+        _approved_types.add('point_defense')
+    if (
+        _weapons and _target['interceptor_projectile_supported']
+        and _target['interceptor_weapon_range'] > 7
+        and any(
+            min(
+                15,
+                max(10, int(_native_range) + 3),
+                _target['interceptor_weapon_range'],
+            ) > min(
+                int(_native_range), _target['interceptor_weapon_range']
+            )
+            for _native_range in _target['interceptor_guard_ranges']
+        )
+    ):
+        _approved_types.add('extended_interception')
+    if any(float(stats.get('burst') or 0) > 1 for stats in _weapons.values()):
+        _approved_types.add('enhanced_burst')
+    _survivor_build_limit = _number(
+        _native, 'BuildLimit', _record.get('build_limit')
+    )
+    _survivor_factions = _target['factions']
+    _has_existing_destroy_anim = any(
+        str(key).casefold() == 'destroyanim' and str(value).strip()
+        for key, value in _native.items()
+    )
+    _has_deploy_form = any(
+        str(key).casefold() in {'convert.deploy', 'deploysinto', 'undeploysinto'}
+        and str(value).strip()
+        for key, value in _native.items()
+    )
+    if (
+        _runtime_category == 'units'
+        and not _record.get('naval')
+        and _target['trainable']
+        and not (_survivor_build_limit and _survivor_build_limit > 0)
+        and len(_survivor_factions) == 1
+        and _survivor_factions[0] in SURVIVOR_ROLL_ROSTERS
+        and not _has_existing_destroy_anim
+        and not _has_deploy_form
+    ):
+        _target['survivor_roll_faction'] = _survivor_factions[0]
+        _approved_types.update({
+            'emergency_ejection', 'double_crew', 'emergency_reserves',
+        })
+    for _buff_id, _variant in ON_KILL_VARIANTS.items():
+        if _variant['enabled'] and _unit_id in _variant['attackers']:
+            _approved_types.add(_buff_id)
     _target['allowed_buff_types'] = sorted(_approved_types)
     BUFF_TARGETS[_unit_id] = _target
 
@@ -665,6 +886,144 @@ GLOBAL_BUFF_REWARDS = [{
 ENEMY_REWARD_POOL = build_enemy_reward_pool(_PLAYER_POWER_REWARDS)
 BUFF_TYPES = (
     {
+        'id': 'enhanced_burst',
+        'name': 'Enhanced Burst',
+        'setting_label': 'Weapon burst size',
+        'description': (
+            '{plural} fire one additional shot per burst for each applicable '
+            'weapon, using isolated weapon clones.'
+        ),
+        'requires_weapons': True,
+        'requires_weapon_stat': 'burst',
+        'requires_weapon_min': 1,
+        'requires_clone': True,
+    },
+    {
+        'id': 'cryogenic_ammunition',
+        'name': 'Cryogenic Ammunition',
+        'setting_label': 'Cryogenic Ammunition',
+        'description': (
+            '{plural} apply a 20% movement slow for 21 frames on '
+            'each hit with their reviewed M1 Carbine or M60 weapon. The '
+            'effect does not stack, and those rifles use a 45-frame fire '
+            'interval to leave a gap between slow applications.'
+        ),
+        'requires_weapons': True,
+        'requires_clone': True,
+    },
+    {
+        'id': 'cryogenic_ammunition_ii',
+        'name': 'Cryogenic Ammunition II',
+        'setting_label': 'Cryogenic Ammunition II',
+        'description': (
+            '{plural} apply a 40% movement slow for 21 frames on each hit '
+            'with their reviewed M1 Carbine or M60 weapon. This upgrade is '
+            'one stack, does not stack on itself, and uses a 45-frame fire '
+            'interval to leave a gap between slow applications.'
+        ),
+        'requires_weapons': True,
+        'requires_clone': True,
+    },
+    {
+        'id': 'target_painter',
+        'name': 'Target Painter',
+        'setting_label': 'Target Painter',
+        'description': (
+            '{plural} paint targets hit by their reviewed M1 Carbine or M60 '
+            'weapon, making them take double damage for 20 frames.'
+        ),
+        'requires_weapons': True,
+        'requires_clone': True,
+    },
+    {
+        'id': 'emergency_ejection',
+        'name': 'Emergency Ejection',
+        'setting_label': 'Emergency Ejection',
+        'description': (
+            'When destroyed, {plural} release four friendly units from the '
+            'same faction. Each is independently selected from the faction\'s '
+            'Tier 1, Tier 2, Tier 3, or Hero pool; at most one Hero can appear.'
+        ),
+        'requires_clone': True,
+    },
+    {
+        'id': 'double_crew',
+        'name': 'Double Crew',
+        'setting_label': 'Double Crew',
+        'description': (
+            'When destroyed, {plural} release four friendly units from the '
+            'same faction. Each is independently selected from the faction\'s '
+            'Tier 1, Tier 2, Tier 3, or Hero pool; at most one Hero can appear.'
+        ),
+        'requires_clone': True,
+    },
+    {
+        'id': 'emergency_reserves',
+        'name': 'Emergency Reserves',
+        'setting_label': 'Emergency Reserves',
+        'description': (
+            'When destroyed, {plural} release four friendly units from the '
+            'same faction. Each is independently selected from the faction\'s '
+            'Tier 1, Tier 2, Tier 3, or Hero pool; at most one Hero can appear.'
+        ),
+        'requires_clone': True,
+    },
+    {
+        'id': 'point_defense',
+        'name': 'Point Defense',
+        'setting_label': 'Projectile interception',
+        'description': (
+            '{plural} intercept eligible incoming projectiles with a native '
+            'weapon whose projectile supports its configured flight band. '
+            'Interceptor uses the unit\'s primary weapon (or secondary when '
+            'it has no primary) within a 7-cell guard radius, limited by '
+            'weapon range.'
+        ),
+        'requires_clone': True,
+    },
+    {
+        'id': 'extended_interception',
+        'name': 'Extended Interception',
+        'setting_label': 'Interception radius',
+        'description': (
+            '{plural} intercept eligible projectiles within up to a 10-cell '
+            'guard radius using the installed Phobos Interceptor mechanic. '
+            'The selected weapon range can reduce the effective radius.'
+        ),
+        'requires_clone': True,
+    },
+    {
+        'id': 'tiberium_infusion',
+        'name': 'Tiberium Infusion',
+        'setting_label': 'Tiberium field regeneration',
+        'description': (
+            '{plural} slowly heal while standing in a Tiberium field, '
+            'using the installed native TiberiumHeal mechanic.'
+        ),
+        'requires_clone': True,
+    },
+    {
+        'id': 'radiation_shielding',
+        'name': 'Radiation Shielding',
+        'setting_label': 'Radiation immunity',
+        'description': '{plural} become immune to radiation damage.',
+        'requires_clone': True,
+    },
+    {
+        'id': 'cybernetic_shielding',
+        'name': 'Cybernetic Shielding',
+        'setting_label': 'EMP immunity',
+        'description': '{plural} become immune to EMP disabling effects.',
+        'requires_clone': True,
+    },
+    {
+        'id': 'psychic_firewall',
+        'name': 'Psychic Firewall',
+        'setting_label': 'Psionic immunity',
+        'description': '{plural} become immune to psionic control.',
+        'requires_clone': True,
+    },
+    {
         'id': 'power_output',
         'name': 'Power Output',
         'setting_label': 'Power plant output (all factions)',
@@ -806,6 +1165,7 @@ BUFF_TYPES = (
         'description': '{plural} start as veterans for the player house in future launched missions.',
     },
 )
+BUFF_TYPES += on_kill_buff_definitions()
 SPECIAL_BUILDING_DEFINITIONS = ()
 SPECIAL_REWARD_UNIT_IDS = frozenset()
 UNIT_SIDEBAR_IMAGES = {
@@ -934,7 +1294,11 @@ def build_buff_rewards():
                     ),
                 }[buff_type_id]
             rewards.append({
-                'name': f'{target["label"]} {buff_type["name"]} I',
+                'name': (
+                    f'{target["label"]} {buff_type["name"]}'
+                    if buff_type['name'].endswith(' II')
+                    else f'{target["label"]} {buff_type["name"]} I'
+                ),
                 'description': description,
                 'rules': {},
                 'factions': list(target['factions']),

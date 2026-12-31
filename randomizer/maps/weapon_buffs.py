@@ -2,7 +2,11 @@
 
 import re
 
-from randomizer.config.tuning import PSI_WAVE_WEAPON_IDS, psi_wave_radius
+from randomizer.config.tuning import (
+    PSI_WAVE_WEAPON_IDS,
+    REVIEWED_WEAPON_BUFF_ALLOWLISTS,
+    psi_wave_radius,
+)
 
 from ._shared import (
     BUFF_TARGETS,
@@ -89,6 +93,64 @@ def clone_psi_wave_warhead(
     _register_map_type(rules, lines, installed_sections, 'Warheads', warhead_id)
     rules[warhead_id] = warhead_values
     return warhead_id, base
+
+
+def clone_reviewed_weapon_warhead(
+    lines, rules, weapon_values, weapon_id, buff_type,
+    installed_sections, map_sections, reserved_ids,
+):
+    """Apply a reviewed on-hit effect to one weapon's private warhead."""
+    weapon_id = str(weapon_id or '').upper()
+    allowed_weapons = REVIEWED_WEAPON_BUFF_ALLOWLISTS.get(buff_type, set())
+    if weapon_id not in allowed_weapons:
+        return None
+    warhead = str(_value_case_insensitive(weapon_values, 'Warhead', '')).strip()
+    if not warhead:
+        return None
+    if parse_float(_value_case_insensitive(weapon_values, 'Damage'), 0) <= 0:
+        return None
+    # A preceding Necromancy pass may already own a private copy carrying a
+    # KillWeapon chain. Build the on-hit variant from that current map-owned
+    # copy so both mechanics survive on the same firing weapon.
+    current = next((values for name, values in rules.items()
+                    if name.casefold() == warhead.casefold()), {})
+    if current:
+        warhead_values = dict(current)
+    else:
+        warhead_values = _standalone_clone_values_from_maps(
+            next((values for name, values in installed_sections.items()
+                  if name.casefold() == warhead.casefold()), {}),
+            next((values for name, values in map_sections.items()
+                  if name.casefold() == warhead.casefold()), {}),
+        )
+    if not warhead_values:
+        return None
+    warhead_id = _collision_safe_type_id(
+        f'{weapon_id}_{buff_type}WH',
+        f'player-{buff_type}-warhead:{weapon_id}', reserved_ids,
+    )
+    if buff_type in {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}:
+        # SlowdownWeaponEffect is already the native attach type on this
+        # weapon's warhead. A private instance strengthens it to the installed
+        # 80% or 90% speed reduction for 21 frames. The generated weapon
+        # clone uses a 45-frame ROF so reapplication cannot hold the target
+        # at the reduced speed continuously.
+        warhead_values['AttachEffect.AttachTypes'] = 'SlowdownWeaponEffect'
+        warhead_values['AttachEffect.SpeedMultiplier'] = (
+            '0.6' if buff_type == 'cryogenic_ammunition_ii' else '0.8'
+        )
+        warhead_values['AttachEffect.Duration'] = '21'
+        warhead_values['AttachEffect.Cumulative'] = 'no'
+    else:
+        # Match the installed TargeterWH behavior and keep the effect isolated
+        # to this weapon and its generated player clone.
+        warhead_values['AttachEffect.Animation'] = 'TARGET_EFFECT'
+        warhead_values['AttachEffect.Duration'] = '20'
+        warhead_values['AttachEffect.Cumulative'] = 'no'
+        warhead_values['AttachEffect.ArmorMultiplier'] = '0.5'
+    _register_map_type(rules, lines, installed_sections, 'Warheads', warhead_id)
+    rules[warhead_id] = warhead_values
+    return warhead_id
 
 
 def spawned_missile_range_guard_rules(target, range_count):
@@ -339,6 +401,8 @@ def unit_weapon_buff_rules(
                             sections_by_lower.get('general'),
                         )
             for buff_type in (
+                'tiberium_infusion', 'radiation_shielding',
+                'cybernetic_shielding', 'psychic_firewall',
                 'health', 'armor', 'sight', 'ammo', 'storage', 'income',
                 'passenger_capacity',
                 'open_topped', 'self_healing', 'self_healing_cap',
@@ -389,9 +453,44 @@ def unit_weapon_buff_rules(
                     )
                     continue
                 weapon_values = {}
-                for buff_type in ('damage', 'range', 'reload'):
+                if (
+                    weapon.upper() == 'SLOWDOWNWAVEWEAPON'
+                    and {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}
+                    .intersection(weapon_buff_types)
+                ):
+                    base_stats = dict(base_stats)
+                    base_stats['rof_minimum'] = 45
+                special_warhead_buff = False
+                for buff_type in (
+                    'damage', 'range', 'reload', 'enhanced_burst',
+                'cryogenic_ammunition', 'cryogenic_ammunition_ii',
+                'target_painter',
+                ):
                     if buff_type in weapon_buff_types:
-                        if buff_type == 'range' and weapon.upper() in PSI_WAVE_WEAPON_IDS:
+                        if buff_type in {
+                            'cryogenic_ammunition', 'cryogenic_ammunition_ii',
+                            'target_painter',
+                        }:
+                            source = _standalone_clone_values_from_maps(
+                                installed_sections.get(
+                                    installed_by_lower.get(weapon.lower())
+                                ),
+                                sections_by_lower.get(weapon.lower()),
+                            )
+                            warhead_id = clone_reviewed_weapon_warhead(
+                                lines, rule_sections, source, weapon,
+                                buff_type, installed_sections, sections,
+                                reserved_ids,
+                            )
+                            if warhead_id:
+                                weapon_values['Warhead'] = warhead_id
+                                if buff_type.startswith('cryogenic_ammunition'):
+                                    weapon_values['ROF'] = '45'
+                                buff_applied = True
+                                special_warhead_buff = True
+                            else:
+                                buff_applied = False
+                        elif buff_type == 'range' and weapon.upper() in PSI_WAVE_WEAPON_IDS:
                             source = _standalone_clone_values_from_maps(
                                 installed_sections.get(installed_by_lower.get(weapon.lower())),
                                 sections_by_lower.get(weapon.lower()),
@@ -412,7 +511,31 @@ def unit_weapon_buff_rules(
                             range_applied = True
                 if not weapon_values:
                     continue
-                rule_sections.setdefault(weapon, {}).update(weapon_values)
+                if special_warhead_buff:
+                    source_weapon_values = _standalone_clone_values_from_maps(
+                        installed_sections.get(installed_by_lower.get(weapon.lower())),
+                        sections_by_lower.get(weapon.lower()),
+                    )
+                    source_weapon_values.update(weapon_values)
+                    weapon_clone = _collision_safe_type_id(
+                        f'RZ{unit_id}{weapon}BUFF',
+                        f'player-special-weapon:{unit_id}:{weapon}', reserved_ids,
+                    )
+                    _register_map_type(
+                        rule_sections, lines, installed_sections,
+                        'WeaponTypes', weapon_clone,
+                    )
+                    rule_sections[weapon_clone] = source_weapon_values
+                    unit_values = rule_sections.setdefault(unit_id, {})
+                    for key, value in effective_values.items():
+                        if (
+                            str(value).strip().upper() == weapon.upper()
+                            and _is_direct_weapon_reference_key(key)
+                        ):
+                            unit_values[key] = weapon_clone
+                    applied = True
+                else:
+                    rule_sections.setdefault(weapon, {}).update(weapon_values)
         missile_range_rules = spawned_missile_range_guard_rules(
             target,
             counts.get('range', 0) if range_applied else 0,
@@ -518,6 +641,8 @@ def native_variant_unit_buff_rules(
         updated_values = dict(base_values)
         applied = False
         for buff_type in (
+            'tiberium_infusion', 'radiation_shielding',
+            'cybernetic_shielding', 'psychic_firewall',
             'health', 'armor', 'sight', 'ammo', 'storage', 'income',
             'passenger_capacity',
             'open_topped', 'self_healing', 'self_healing_cap',
@@ -573,7 +698,7 @@ def native_variant_unit_buff_rules(
             ),
         }
         weapon_values = {}
-        for buff_type in ('damage', 'range', 'reload'):
+        for buff_type in ('damage', 'range', 'reload', 'enhanced_burst'):
             if buff_type in weapon_buff_types:
                 apply_weapon_buff_value(
                     weapon_values,

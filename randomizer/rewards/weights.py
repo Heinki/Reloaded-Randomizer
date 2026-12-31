@@ -1,6 +1,7 @@
 """Reward-weight defaults, validation, and reward classification."""
 
 from math import isfinite
+from randomizer.rewards.on_kill import on_kill_buff_definitions
 
 
 DEFAULT_REWARD_WEIGHT = 100
@@ -63,6 +64,21 @@ UNIT_BUFF_WEIGHT_TYPES = (
     ('build_limit', 'Unique / hero unit limit'),
     ('building_limit', 'Special building limit'),
     ('income', 'Special building income'),
+    ('tiberium_infusion', 'Tiberium Infusion'),
+    ('radiation_shielding', 'Radiation Shielding'),
+    ('cybernetic_shielding', 'Cybernetic Shielding'),
+    ('psychic_firewall', 'Psychic Firewall'),
+    ('point_defense', 'Point Defense'),
+    ('extended_interception', 'Extended Interception'),
+    ('enhanced_burst', 'Enhanced Burst'),
+    ('cryogenic_ammunition', 'Cryogenic Ammunition'),
+    ('cryogenic_ammunition_ii', 'Cryogenic Ammunition II'),
+    ('target_painter', 'Target Painter'),
+    ('emergency_ejection', 'Emergency Ejection'),
+    ('double_crew', 'Double Crew'),
+    ('emergency_reserves', 'Emergency Reserves'),
+    *((item['id'], item['setting_label'])
+      for item in on_kill_buff_definitions()),
     ('other', 'Other existing buffs'),
 )
 
@@ -84,7 +100,9 @@ _POWER_BUFF_IDS = tuple(item[0] for item in POWER_BUFF_WEIGHT_TYPES)
 DEFAULT_REWARD_WEIGHTS = {
     'main': {item_id: DEFAULT_REWARD_WEIGHT for item_id in _MAIN_IDS},
     'unit_buffs': {
-        item_id: DEFAULT_REWARD_WEIGHT for item_id in _UNIT_BUFF_IDS
+        **{item_id: DEFAULT_REWARD_WEIGHT for item_id in _UNIT_BUFF_IDS},
+        **{item['id']: item['default_weight']
+           for item in on_kill_buff_definitions()},
     },
     'power_buffs': {
         item_id: DEFAULT_REWARD_WEIGHT for item_id in _POWER_BUFF_IDS

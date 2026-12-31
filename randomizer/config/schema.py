@@ -174,6 +174,7 @@ REQUIRED_SECTIONS = {
     },
     'rewards/tuning.json': {
         'buff_effects': dict,
+        'reviewed_weapon_buff_allowlists': dict,
         'clone_policy': dict,
         'mission_assistance': dict,
         'reward_planning': dict,
@@ -193,6 +194,7 @@ REQUIRED_SECTIONS = {
     'rewards/special_buildings.json': {
         'buildings': list,
     },
+    'rewards/on_kill.json': {'variants': list},
     'rewards/buff_exceptions.json': {
         'excluded_buff_type_ids': dict,
     },
@@ -1053,6 +1055,18 @@ def _validate_tuning(sections, path):
         _invalid('Invalid movement speed tuning', path)
 
     clone_policy = sections['clone_policy']
+    weapon_allowlists = sections['reviewed_weapon_buff_allowlists']
+    expected_weapon_buffs = {
+        'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
+    }
+    if set(weapon_allowlists) != expected_weapon_buffs or any(
+        not isinstance(values, list)
+        or not values
+        or any(not _is_nonempty_string(value) for value in values)
+        or len({str(value).upper() for value in values}) != len(values)
+        for values in weapon_allowlists.values()
+    ):
+        _invalid('Invalid reviewed weapon buff allowlists', path)
     for key in ('unit_id_prefix', 'weapon_id_prefix'):
         if not _is_nonempty_string(clone_policy.get(key)):
             _invalid(f'Invalid clone policy {key!r}', path)
@@ -2096,6 +2110,10 @@ def _validate_reloaded_balance_catalogue(sections, path):
         'cost', 'production', 'veteran', 'ammo', 'passenger_capacity',
         'sensors', 'cloak', 'recharge', 'area', 'payload', 'vision',
         'self_healing', 'self_healing_cap', 'self_healing_rate',
+        'tiberium_infusion', 'radiation_shielding',
+        'cybernetic_shielding', 'psychic_firewall',
+        'point_defense', 'extended_interception',
+        'enhanced_burst',
     }
     target_ids = []
     target_statuses = []

@@ -487,6 +487,12 @@ class EnabledBuffTypes(OptionSet):
         "production", "cost", "speed", "armor", "health", "damage", "reload",
         "range", "sight", "ammo", "passenger_capacity", "cloak", "sensors",
         "veteran",
+        "cryogenic_ammunition", "cryogenic_ammunition_ii", "cybernetic_shielding",
+        "double_crew", "emergency_ejection", "emergency_reserves",
+        "enhanced_burst", "extended_interception", "point_defense",
+        "psychic_firewall", "radiation_shielding", "target_painter",
+        "tiberium_infusion",
+        "necromancy",
     })
 
 
@@ -527,6 +533,12 @@ class UnitBuffWeights(OptionCounter):
         "sight", "ammo", "storage",
         "passenger_capacity", "open_topped", "cloak", "sensors", "veteran",
         "build_limit", "building_limit", "income", "other",
+        "cryogenic_ammunition", "cryogenic_ammunition_ii", "cybernetic_shielding",
+        "double_crew", "emergency_ejection", "emergency_reserves",
+        "enhanced_burst", "extended_interception", "point_defense",
+        "psychic_firewall", "radiation_shielding", "target_painter",
+        "tiberium_infusion",
+        "necromancy",
     })
     min = 0
     max = 100

@@ -94,6 +94,7 @@ from randomizer.maps.assets import (
     custom_sidebar_preview,
     deploy_generated_unit_art,
     remove_generated_unit_art,
+    survivor_art_required,
 )
 from randomizer.core.version import APP_VERSION
 from randomizer.progression.grid import (

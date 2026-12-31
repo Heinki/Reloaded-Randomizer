@@ -9,6 +9,10 @@ from randomizer.config.static import load_static_config
 _CONFIG = load_static_config('rewards/tuning.json')
 
 BUFF_EFFECTS = _CONFIG['buff_effects']
+REVIEWED_WEAPON_BUFF_ALLOWLISTS = {
+    buff_type: frozenset(str(weapon).upper() for weapon in weapons)
+    for buff_type, weapons in _CONFIG['reviewed_weapon_buff_allowlists'].items()
+}
 CLONE_POLICY = _CONFIG['clone_policy']
 CLONE_UI_DESCRIPTION = str(
     CLONE_POLICY.get('ui_description', 'NOSTR:* Granted by Randomizer')

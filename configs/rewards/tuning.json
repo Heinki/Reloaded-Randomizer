@@ -28,6 +28,11 @@
         }
       }
     },
+    "reviewed_weapon_buff_allowlists": {
+      "cryogenic_ammunition": ["M1Carbine", "M1CarbineE", "M60", "M60E"],
+      "cryogenic_ammunition_ii": ["M1Carbine", "M1CarbineE", "M60", "M60E"],
+      "target_painter": ["M1Carbine", "M1CarbineE", "M60", "M60E"]
+    },
     "clone_policy": {
       "unit_id_prefix": "RLRP",
       "weapon_id_prefix": "RLRW",

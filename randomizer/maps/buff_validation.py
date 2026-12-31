@@ -13,9 +13,30 @@ from randomizer.rewards.catalogue import (
     movement_speed_ceiling,
 )
 from randomizer.rewards.rules import buffs_with_unlocked_access
+from .on_death import (
+    SURVIVOR_BUFF_TYPES,
+    survivor_death_effect_is_effective,
+)
+from .on_kill import on_kill_weapon_is_effective
+from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES
 
 
 _UNIT_BUFF_FIELDS = {
+    'point_defense': (
+        'Interceptor', 'Interceptor.Weapon',
+        'Interceptor.GuardRange', 'Interceptor.EliteGuardRange',
+    ),
+    'extended_interception': (
+        'Interceptor', 'Interceptor.Weapon',
+        'Interceptor.GuardRange', 'Interceptor.EliteGuardRange',
+    ),
+    'tiberium_infusion': ('TiberiumHeal',),
+    'radiation_shielding': ('ImmuneToRadiation',),
+    'cybernetic_shielding': ('ImmuneToEMP',),
+    'psychic_firewall': ('ImmuneToPsionics',),
+    'emergency_ejection': ('DestroyAnim', 'DestroyAnim.Random'),
+    'double_crew': ('DestroyAnim', 'DestroyAnim.Random'),
+    'emergency_reserves': ('DestroyAnim', 'DestroyAnim.Random'),
     'health': ('Strength',),
     'armor': ('Strength',),
     'sight': ('Sight',),
@@ -35,9 +56,14 @@ _UNIT_BUFF_FIELDS = {
     'building_limit': ('BuildLimit',),
 }
 _WEAPON_BUFF_FIELDS = {
+    'necromancy': 'Warhead',
+    'enhanced_burst': 'Burst',
     'damage': 'Damage',
     'range': 'Range',
     'reload': 'ROF',
+    'cryogenic_ammunition': 'Warhead',
+    'cryogenic_ammunition_ii': 'Warhead',
+    'target_painter': 'Warhead',
 }
 
 
@@ -136,6 +162,28 @@ def _unit_fields_are_effective(
             str(lowered[required[0].lower()]).strip().lower() == 'yes'
             and (allow_existing or not base_enabled)
         )
+    if buff_type in {
+        'tiberium_infusion', 'radiation_shielding',
+        'cybernetic_shielding', 'psychic_firewall',
+    }:
+        return (
+            str(lowered[required[0].lower()]).strip().casefold()
+            in {'yes', 'true', '1'}
+            and str(base_values.get(required[0].lower(), 'no'))
+            .strip().casefold() not in {'yes', 'true', '1'}
+        )
+    if buff_type in {'point_defense', 'extended_interception'}:
+        guard = _numeric(lowered['interceptor.guardrange'])
+        base_guard = _numeric(base_values.get('interceptor.guardrange', 7))
+        base_enabled = str(base_values.get('interceptor', 'no')).strip().casefold()
+        return (
+            str(lowered['interceptor']).strip().casefold() in {'true', 'yes', '1'}
+            and guard is not None
+            and (
+                base_enabled not in {'true', 'yes', '1'}
+                or guard > (base_guard or 0)
+            )
+        )
     actual = _numeric(lowered[required[0].lower()])
     if actual is None:
         return False
@@ -224,7 +272,39 @@ def _weapon_field_is_effective(
             if warhead in registered and radius is not None and radius > stats['psi_wave_radius']:
                 return True
             continue
-        base_field = 'rof' if buff_type == 'reload' else buff_type
+        if buff_type in {
+            'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
+        }:
+            warhead_id = str(weapon_values.get('warhead') or '').upper()
+            registered = {
+                str(value).upper()
+                for value in sections_by_id.get('WARHEADS', {}).values()
+            }
+            warhead_values = _lower_values(sections_by_id.get(warhead_id, {}))
+            if warhead_id not in registered:
+                continue
+            if buff_type == 'target_painter':
+                effective = (
+                    _numeric(warhead_values.get('attacheffect.armormultiplier')) == 0.5
+                    and _numeric(warhead_values.get('attacheffect.duration')) == 20
+                )
+            else:
+                expected_speed = 0.6 if buff_type == 'cryogenic_ammunition_ii' else 0.8
+                effective = (
+                    _numeric(warhead_values.get('attacheffect.speedmultiplier'))
+                    == expected_speed
+                    and _numeric(warhead_values.get('attacheffect.duration')) == 21
+                    and _numeric(weapon_values.get('rof')) is not None
+                    and _numeric(weapon_values.get('rof')) >= 45
+                )
+            if effective:
+                return True
+            continue
+        base_field = (
+            'rof' if buff_type == 'reload'
+            else 'burst' if buff_type == 'enhanced_burst'
+            else buff_type
+        )
         base = _numeric(stats.get(base_field))
         actual = _numeric(weapon_values.get(field.lower()))
         if base is None or actual is None:
@@ -301,7 +381,19 @@ def validate_generated_unit_buff_changes(
         target = BUFF_TARGETS.get(unit_id, {})
         peers = linked_buff_variant_ids(unit_id) or {unit_id}
         for buff_type, count in sorted(counts.items()):
-            if buff_type in _WEAPON_BUFF_FIELDS:
+            if buff_type in ON_KILL_BUFF_TYPES:
+                details = clone_handled.get(unit_id, {})
+                valid = (
+                    buff_type in set(details.get('clone_on_kill_buff_types', ()))
+                    and on_kill_weapon_is_effective(sections, details, buff_type)
+                )
+            elif buff_type in SURVIVOR_BUFF_TYPES:
+                details = clone_handled.get(unit_id, {})
+                valid = (
+                    buff_type in set(details.get('clone_unit_buff_types', ()))
+                    and survivor_death_effect_is_effective(sections, details)
+                )
+            elif buff_type in _WEAPON_BUFF_FIELDS:
                 valid = False
                 for peer_id in peers:
                     details = clone_handled.get(peer_id, {})

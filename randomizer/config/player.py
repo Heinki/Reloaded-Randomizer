@@ -11,18 +11,33 @@ LEGACY_CONFIG_PATH = LEGACY_CONFIG_DIR / CONFIG_PATH.name
 DEFAULT_CONFIG = static_config_section(
     'default_player_config.json', 'defaults', dict
 )
-UNIT_BUFF_CATALOGUE_VERSION = 5
+UNIT_BUFF_CATALOGUE_VERSION = 11
 UNIT_BUFF_TYPES_INTRODUCED = {
     1: ('passenger_capacity', 'open_topped'),
     2: ('storage', 'income'),
     4: ('power_output',),
     5: ('self_healing', 'self_healing_cap', 'self_healing_rate'),
+    6: (
+        'tiberium_infusion', 'radiation_shielding',
+        'cybernetic_shielding', 'psychic_firewall',
+    ),
+    7: ('point_defense', 'extended_interception'),
+    8: ('enhanced_burst',),
+    9: ('cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter'),
+    10: ('emergency_ejection', 'double_crew', 'emergency_reserves'),
+    11: ('necromancy',),
 }
 RELOADED_UNIT_BUFF_TYPES = [
     'production', 'cost', 'speed', 'armor', 'health', 'sight',
     'damage', 'reload', 'range', 'ammo', 'passenger_capacity',
     'cloak', 'sensors', 'veteran', 'power_output',
     'self_healing', 'self_healing_cap', 'self_healing_rate',
+    'tiberium_infusion', 'radiation_shielding',
+    'cybernetic_shielding', 'psychic_firewall',
+    'point_defense', 'extended_interception',
+    'enhanced_burst',
+    'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
+    'emergency_ejection', 'double_crew', 'emergency_reserves', 'necromancy',
 ]
 POWER_BUFF_CATALOGUE_VERSION = 1
 POWER_BUFF_TYPES_INTRODUCED = {

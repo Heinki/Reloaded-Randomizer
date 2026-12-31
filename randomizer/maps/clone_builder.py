@@ -5,6 +5,7 @@ from typing import Any
 
 from randomizer.content.transforms import TRANSFORM_REFERENCE_KEYS
 from randomizer.config.tuning import PSI_WAVE_WEAPON_IDS
+from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES
 
 from ._shared import (
     BUFF_TARGETS,
@@ -39,6 +40,7 @@ from .buff_values import (
 from .helper_ai import (
     _append_prerequisite_alternatives,
 )
+from .on_kill import OnKillRules
 from .clone_references import (
     _friendly_variant_clone_candidates,
     _helper_autocreate_taskforce_units,
@@ -55,7 +57,13 @@ from .base import (
     _value_case_insensitive,
     parse_float,
 )
-from .weapon_buffs import _is_direct_weapon_reference_key, clone_psi_wave_warhead
+from .weapon_buffs import (
+    _is_direct_weapon_reference_key,
+    clone_psi_wave_warhead,
+    clone_reviewed_weapon_warhead,
+)
+from .on_death import SurvivorDeathRules
+from .houses import country_family, player_house_from_map
 
 LINKED_CLONE_REFERENCE_KEYS = TRANSFORM_REFERENCE_KEYS | {
     'passengers.allowed',
@@ -140,6 +148,7 @@ def build_player_clone_sections(
 ) -> PlayerCloneBuildResult:
     """Build owned clone sections while preserving native AI identities."""
     from randomizer.missions.access import CONYARD_BY_MCV, MOBILE_FACTORY_BY_UNIT
+    from randomizer.rewards.reloaded_definitions import SURVIVOR_ROLL_ROSTERS
 
     allowed_houses = context.allowed_houses
     buffed_helper_names = context.buffed_helper_names
@@ -184,6 +193,22 @@ def build_player_clone_sections(
     usage_index = context.usage_index
 
     section_rules = {}
+    survivor_death_rules = SurvivorDeathRules(
+        lines, installed_sections, map_sections, section_rules,
+        reserved_ids, SURVIVOR_ROLL_ROSTERS,
+    )
+    on_kill = OnKillRules(
+        lines, installed_sections, section_rules, reserved_ids,
+        lambda category, type_id: _register_map_type(
+            section_rules, lines, installed_sections, category, type_id
+        ),
+    )
+    player_house = player_house_from_map(lines, records=records)
+    owner_family = country_family(records.get(player_house, {}))
+    owner_faction = {
+        'allies': 'Allies', 'soviets': 'Soviets', 'yuri': 'Yuri',
+        'gdi': 'GDI', 'nod': 'Nod',
+    }.get(owner_family)
     replacements = {}
     direct_replacements = {}
     clone_id_by_source = {}
@@ -600,6 +625,7 @@ def build_player_clone_sections(
             'unit_buff_types': handled_types,
             'clone_unit_buff_types': handled_types,
             'clone_weapon_buff_types': set(),
+            'clone_on_kill_buff_types': set(),
             'weapon_ids': set(),
             'weapon_clone_ids': {},
             'clone_base_values': {},
@@ -762,7 +788,7 @@ def build_player_clone_sections(
 
         unit_usage = unit_usage_houses(lines, unit_id, usage_index)
         direct_types = set(counts) - WEAPON_STAT_BUFF_TYPES
-        weapon_buff_types = WEAPON_STAT_BUFF_TYPES.intersection(counts)
+        weapon_buff_types = (WEAPON_STAT_BUFF_TYPES | ON_KILL_BUFF_TYPES).intersection(counts)
         map_unit = map_name_by_lower.get(unit_id.lower())
         effective_unit_values = _standalone_clone_values(
             lines,
@@ -957,6 +983,11 @@ def build_player_clone_sections(
             for weapon, stats in target.get('weapons', {}).items()
         }
         if (
+            'SLOWDOWNWAVEWEAPON' in weapon_targets
+            and {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}.intersection(counts)
+        ):
+            weapon_targets['SLOWDOWNWAVEWEAPON']['rof_minimum'] = 45
+        if (
             unit_id != target_unit_id
             or target.get('category') == 'defenses'
             or mission_player_override
@@ -1005,6 +1036,11 @@ def build_player_clone_sections(
                         _value_case_insensitive(weapon_values, 'ROF', 0), 0
                     ),
                 }
+                if (
+                    weapon_id == 'SLOWDOWNWAVEWEAPON'
+                    and {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}.intersection(counts)
+                ):
+                    weapon_targets[weapon_id]['rof_minimum'] = 45
         # Engineer Secondary is a virtual engine scanner, never a buffable
         # weapon reference. Excluding it here prevents creation of an unused
         # scanner clone and makes the safety rule independent of later repair.
@@ -1123,6 +1159,11 @@ def build_player_clone_sections(
             reserved_ids,
         )
         clone_values = dict(clone_source_values)
+        survivor_death_types = survivor_death_rules.apply(
+            clone_values,
+            target.get('survivor_roll_faction'),
+            counts.keys(),
+        )
         # Keep Reloaded's authored Phobos tooltip on player-production clones.
         # Shop rewards use these clones, so replacing UIDescription with the
         # generic Randomizer marker discards every native unit description.
@@ -1169,9 +1210,11 @@ def build_player_clone_sections(
             # nonexistent clone-specific art section.
             clone_values['Image'] = source_unit
         handled_unit_types = set()
+        handled_unit_types.update(survivor_death_types)
         handled_weapon_ids = set()
         handled_weapon_types = set()
         weapon_clone_ids = {}
+        handled_on_kill_types = set()
         clone_base_values = dict(clone_values)
         for list_name, templates in STANDALONE_UNIT_RULE_TEMPLATES.get(
             unit_id, {}
@@ -1186,6 +1229,8 @@ def build_player_clone_sections(
                 )
                 section_rules[section_id] = dict(values)
         for buff_type in (
+            'tiberium_infusion', 'radiation_shielding',
+            'cybernetic_shielding', 'psychic_firewall',
             'health', 'armor', 'sight', 'ammo', 'storage', 'income',
             'passenger_capacity',
             'open_topped', 'self_healing', 'self_healing_cap',
@@ -1236,9 +1281,38 @@ def build_player_clone_sections(
                 continue
             applied_weapon = False
             wave_range_count = 0
-            for buff_type in ('damage', 'range', 'reload'):
+            # Install Necromancy first so later reviewed on-hit effects can
+            # clone its private warhead and preserve the KillWeapon chain.
+            for buff_type in sorted(ON_KILL_BUFF_TYPES.intersection(weapon_buff_types)):
+                if on_kill.apply(
+                    unit_id, weapon, weapon_values, weapon_buff_types,
+                    f'{clone_id}{weapon}', owner_faction=owner_faction,
+                ):
+                    handled_on_kill_types.add(buff_type)
+                    applied_weapon = True
+            for buff_type in (
+                'damage', 'range', 'reload', 'enhanced_burst',
+                'cryogenic_ammunition', 'cryogenic_ammunition_ii',
+                'target_painter',
+            ):
                 if buff_type in weapon_buff_types:
-                    if buff_type == 'range' and weapon.upper() in PSI_WAVE_WEAPON_IDS:
+                    if buff_type in {
+                        'cryogenic_ammunition', 'cryogenic_ammunition_ii',
+                        'target_painter',
+                    }:
+                        warhead_id = clone_reviewed_weapon_warhead(
+                            lines, section_rules, weapon_values, weapon,
+                            buff_type, installed_sections, map_sections,
+                            reserved_ids,
+                        )
+                        if warhead_id:
+                            _remove_case_insensitive(weapon_values, 'Warhead')
+                            weapon_values['Warhead'] = warhead_id
+                            if buff_type.startswith('cryogenic_ammunition'):
+                                weapon_values['ROF'] = '45'
+                            handled_weapon_types.add(buff_type)
+                            applied_weapon = True
+                    elif buff_type == 'range' and weapon.upper() in PSI_WAVE_WEAPON_IDS:
                         wave_range_count = counts[buff_type]
                         continue
                     applied_type = apply_weapon_buff_value(
@@ -1646,6 +1720,7 @@ def build_player_clone_sections(
             'unit_buff_types': native_handled_unit_types,
             'clone_unit_buff_types': handled_unit_types,
             'clone_weapon_buff_types': handled_weapon_types,
+            'clone_on_kill_buff_types': handled_on_kill_types,
             'weapon_ids': native_handled_weapon_ids,
             'weapon_clone_ids': weapon_clone_ids,
             'weapon_base_stats': weapon_targets,

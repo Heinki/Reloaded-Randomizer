@@ -157,7 +157,41 @@ def veteran_armor_safety_rules(lines, installed_sections):
     }
 
 def apply_unit_buff_value(values, target, buff_type, count):
-    if buff_type == 'health':
+    if buff_type in {'point_defense', 'extended_interception'}:
+        values['Interceptor'] = 'true'
+        values['Interceptor.Weapon'] = str(int(target.get('interceptor_weapon', 0)))
+        native_ranges = target.get('interceptor_guard_ranges') or [
+            target.get('interceptor_guard_range', 7),
+        ] * 3
+        if buff_type == 'point_defense':
+            rank_ranges = [
+                max(7, int(native_range))
+                for native_range in native_ranges
+            ]
+        else:
+            rank_ranges = [
+                max(
+                    int(native_range),
+                    min(
+                        int(target.get('interceptor_weapon_range', 15)),
+                        15,
+                        max(10, int(native_range) + 3),
+                    ),
+                )
+                for native_range in native_ranges
+            ]
+        values['Interceptor.GuardRange'] = str(rank_ranges[0])
+        values['Interceptor.VeteranGuardRange'] = str(rank_ranges[1])
+        values['Interceptor.EliteGuardRange'] = str(rank_ranges[2])
+    elif buff_type == 'tiberium_infusion':
+        values['TiberiumHeal'] = 'yes'
+    elif buff_type == 'radiation_shielding':
+        values['ImmuneToRadiation'] = 'yes'
+    elif buff_type == 'cybernetic_shielding':
+        values['ImmuneToEMP'] = 'yes'
+    elif buff_type == 'psychic_firewall':
+        values['ImmuneToPsionics'] = 'yes'
+    elif buff_type == 'health':
         multiplier = stacking_multiplier('health', count)
         base_strength = resolved_safe_strength(target)
         set_safe_strength(values, int(round(base_strength * multiplier)))
@@ -274,7 +308,9 @@ def apply_unit_buff_value(values, target, buff_type, count):
     return True
 
 def apply_weapon_buff_value(values, base_stats, buff_type, count):
-    if buff_type == 'damage' and base_stats.get('damage', 0) > 0:
+    if buff_type == 'enhanced_burst' and base_stats.get('burst', 0) > 1:
+        values['Burst'] = str(int(round(base_stats['burst'])) + 1)
+    elif buff_type == 'damage' and base_stats.get('damage', 0) > 0:
         base_damage = int(round(base_stats['damage']))
         values['Damage'] = str(stacked_weapon_damage(base_damage, count))
     elif buff_type == 'range' and base_stats.get('range', 0) > 0:
@@ -282,7 +318,11 @@ def apply_weapon_buff_value(values, base_stats, buff_type, count):
             base_stats['range'] + stacking_amount('range', count)
         )
     elif buff_type == 'reload' and base_stats.get('rof', 0) > 1:
-        values['ROF'] = str(stacked_weapon_rof(base_stats['rof'], count))
+        value = stacked_weapon_rof(base_stats['rof'], count)
+        minimum = base_stats.get('rof_minimum')
+        if minimum is not None:
+            value = max(float(minimum), value)
+        values['ROF'] = str(int(round(value)))
     else:
         return False
     return True
