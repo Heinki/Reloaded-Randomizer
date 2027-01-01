@@ -208,6 +208,7 @@ def unit_weapon_buff_rules(
     excluded_unit_ids=(),
     excluded_player_houses=(),
     starting_cloak_ids=(),
+    starting_production_exclusions=None,
 ):
     """Apply direct buffs only when their global type is safe for friendly houses.
 
@@ -268,6 +269,7 @@ def unit_weapon_buff_rules(
     inactive_allies = _inactive_allied_houses(
         lines, records, sections_by_lower, usage_index, player_houses,
     ) if native_starting_buff_ids else set()
+    starting_production_exclusions = starting_production_exclusions or {}
     possible_house_cache = {}
 
     def possible_native_houses(unit_id, effective_values=None):
@@ -345,7 +347,9 @@ def unit_weapon_buff_rules(
         )
         possible_producers = possible_native_houses(unit_id, effective_values)
         if buff_native_start:
-            possible_producers = possible_producers - inactive_allies
+            possible_producers = possible_producers.difference(
+                inactive_allies, starting_production_exclusions.get(unit_id, ()),
+            )
         unsafe_unit_houses = sorted({
             house
             for house in (

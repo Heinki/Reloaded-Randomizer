@@ -4138,6 +4138,7 @@
       "GDI01A_TS": ["TSVulcanTower"]
     },
     "native_runtime_identity_preserve_ids": {
+      "GDI06A_TS": ["TSDSHP", "MMCH", "SMECH"],
       "YUR04": ["PCV", "YACNST"]
     },
     "objective_clone_event_refs": {},
@@ -4322,7 +4323,8 @@
       }
     },
     "native_direct_buff_exclusions": {
-      "GDI01A_TS": ["GAVULC"]
+      "GDI01A_TS": ["GAVULC"],
+      "GDI06A_TS": ["TSDSHP", "MMCH", "SMECH"]
     },
     "native_variant_buff_rules": {},
     "native_tech_unlock_ids": {},

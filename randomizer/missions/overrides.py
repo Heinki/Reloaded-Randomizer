@@ -233,6 +233,17 @@ MISSION_MAP_SECTION_RULES = dict(_MISSION_CONFIG['map_section_rules'])
 
 MISSION_NATIVE_DIRECT_BUFF_EXCLUSIONS = _frozenset_mapping('native_direct_buff_exclusions')
 
+# Hammerfest's GDI captured factory is dormant until it transfers to GDI.
+# GDI Defenses has no production. Both inherit GDICountry through British,
+# but all placed and scripted TSHVRs belong to GDI.
+MISSION_STARTING_UNIT_PRODUCTION_EXCLUSIONS = {
+    'GDI07A_TS': {
+        '967175c306333dd051f1c6ede061910b6f28c40df2745bd7d7acbc81ac2af46c': {
+            'TSHVR': ('GDI captured', 'GDI Defenses'),
+        },
+    },
+}
+
 MISSION_NATIVE_VARIANT_BUFF_RULES = {
     code: tuple(
         {

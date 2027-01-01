@@ -74,6 +74,40 @@ def _syringe_game_exit_code(data):
     return None
 
 
+def _combat_rules_for_report(attempt, hook, prepared_map):
+    from randomizer.maps.combat_diagnostics import (
+        REPORTED_MISSION_CODES, mission_combat_snapshot,
+    )
+
+    code = attempt.get('mission_code')
+    if code not in REPORTED_MISSION_CODES:
+        return None
+
+    from randomizer.maps.ini import IniLines
+    from randomizer.ui.cameos import installed_rules_registry
+
+    with Path(hook['source_path']).open('rb') as stream:
+        source_map = stream.read(MAX_FILE_BYTES + 1)
+    if len(source_map) > MAX_FILE_BYTES:
+        raise ValueError('Authored map exceeds the diagnostic file size limit.')
+    if hashlib.sha256(source_map).hexdigest() != hook['source_sha256']:
+        raise ValueError('Authored map no longer matches the launch source hash.')
+
+    _, installed_sections = installed_rules_registry()
+    snapshot = mission_combat_snapshot(
+        IniLines(source_map.decode('utf-8', errors='ignore').splitlines()),
+        IniLines(prepared_map.decode('utf-8').splitlines()),
+        installed_sections,
+    )
+    snapshot.update(
+        mission_code=code,
+        scenario=attempt.get('scenario'),
+        source_sha256=hook['source_sha256'],
+        seed=attempt.get('seed'),
+    )
+    return (json.dumps(snapshot, indent=2, ensure_ascii=False) + '\n').encode('utf-8')
+
+
 def preserve_mission_report(attempt, hook, returncode):
     """Archive an incomplete attempt without classifying every exit as a crash.
 
@@ -100,8 +134,18 @@ def preserve_mission_report(attempt, hook, returncode):
     })
     remaining = MAX_REPORT_BYTES - 64 * 1024
 
-    def copy_file(source, name, *, tail=False):
+    def save_file(name, data, size):
         nonlocal remaining
+        (report / name).write_bytes(data)
+        remaining -= len(data)
+        metadata['files'].append({
+            'file': name,
+            'bytes': len(data),
+            'truncated': size > len(data),
+            'sha256': hashlib.sha256(data).hexdigest(),
+        })
+
+    def copy_file(source, name, *, tail=False):
         path = Path(source)
         try:
             if not path.is_file() or path.is_symlink():
@@ -116,13 +160,7 @@ def preserve_mission_report(attempt, hook, returncode):
                 if tail:
                     stream.seek(max(0, size - limit))
                 data = stream.read(limit)
-            (report / name).write_bytes(data)
-            remaining -= len(data)
-            metadata['files'].append({
-                'file': name, 'bytes': len(data),
-                'truncated': size > len(data),
-                'sha256': hashlib.sha256(data).hexdigest(),
-            })
+            save_file(name, data, size)
             return data
         except OSError as exc:
             metadata['skipped'].append({'file': name, 'error': str(exc)})
@@ -130,10 +168,7 @@ def preserve_mission_report(attempt, hook, returncode):
     map_path = (hook or {}).get('root_map')
     if not map_path or not Path(map_path).is_file():
         map_path = (hook or {}).get('generated_map')
-    if map_path:
-        copy_file(map_path, 'mission.MAP')
-    if (hook or {}).get('combat_report'):
-        copy_file(hook['combat_report'], 'combat-rules.json')
+    prepared_map = copy_file(map_path, 'mission.MAP') if map_path else None
     for path in (SPAWN_INI, OPTIONS_INI, SHOP_RUN_PATH, SHOP_PROFILE_PATH, STATE_PATH):
         copy_file(path, path.name)
     copy_file(DEBUG_LOG, 'debug.log', tail=True)
@@ -158,6 +193,18 @@ def preserve_mission_report(attempt, hook, returncode):
                 copy_file(path, f'engine_{index}_{path.name}')
     except OSError as exc:
         metadata['skipped'].append({'file': 'engine exceptions', 'error': str(exc)})
+    if prepared_map and (hook or {}).get('source_path'):
+        name = 'combat-rules.json'
+        try:
+            data = _combat_rules_for_report(attempt, hook, prepared_map)
+            if data is not None:
+                if len(data) <= min(MAX_FILE_BYTES, remaining):
+                    save_file(name, data, len(data))
+                else:
+                    metadata['skipped'].append({'file': name, 'bytes': len(data)})
+        except Exception as exc:
+            # Retain the engine evidence even if the rules snapshot fails.
+            metadata['skipped'].append({'file': name, 'error': str(exc)})
     (report / 'report.json').write_text(
         json.dumps(metadata, indent=2, ensure_ascii=False, default=str) + '\n',
         encoding='utf-8',

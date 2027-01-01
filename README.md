@@ -467,7 +467,9 @@ When a launched mission closes without victory, the launcher saves a local
 report under `ReloadedRandomizerData\mission_reports` before applying failure
 progression and cleaning up launch files. It retains the five newest reports,
 including the generated map, launch options, saved run/state, log tails, and
-new or changed engine exception files. Each report is limited to 32 MiB;
+new or changed engine exception files. For selected missions, the report also
+includes `combat-rules.json`, which compares the original and generated combat
+rules. Each report is limited to 32 MiB;
 individual files over 16 MiB are listed as skipped in `report.json`. An
 incomplete mission report does not itself establish that the engine crashed.
 Source launches store reports under `Reloaded-Randomizer/mission_reports`.
