@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from randomizer.config.player import DEFAULT_CONFIG, deep_merge
+from randomizer.config.player import DEFAULT_CONFIG, deep_merge, normalize_mission_exclusions
 from randomizer.missions.catalogue import (
     filter_missions_by_build_settings,
     mission_matches_campaign_filter,
@@ -37,6 +37,7 @@ class RunGenerator(SeedGeneration, RewardGeneration, GenerationSettings, Startin
     def generate(self, seed):
         config = self.config
         generation = config['generation']
+        normalize_mission_exclusions(generation)
         mode = config['progression_mode']
         campaign = config['campaign_filter']
         reward_mode = generation['reward_mode']
@@ -53,7 +54,7 @@ class RunGenerator(SeedGeneration, RewardGeneration, GenerationSettings, Startin
                 'include_operation_missions', 'prioritize_no_build_missions',
             )
         }
-        excluded = {str(code).upper() for code in generation['excluded_mission_codes']}
+        excluded = set(generation['excluded_mission_codes'])
         missions = [
             mission for mission in self.missions
             if mission['code'].upper() not in excluded

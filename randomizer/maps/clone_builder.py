@@ -5,7 +5,7 @@ from typing import Any
 
 from randomizer.content.transforms import TRANSFORM_REFERENCE_KEYS
 from randomizer.config.tuning import PSI_WAVE_WEAPON_IDS
-from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES
+from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES, ON_KILL_SPAWN_UNITS
 
 from ._shared import (
     BUFF_TARGETS,
@@ -197,18 +197,15 @@ def build_player_clone_sections(
         lines, installed_sections, map_sections, section_rules,
         reserved_ids, SURVIVOR_ROLL_ROSTERS,
     )
+    player_house = player_house_from_map(lines, records=records)
+    owner_family = country_family(records.get(player_house, {}))
     on_kill = OnKillRules(
         lines, installed_sections, section_rules, reserved_ids,
         lambda category, type_id: _register_map_type(
             section_rules, lines, installed_sections, category, type_id
         ),
+        owner_family=owner_family,
     )
-    player_house = player_house_from_map(lines, records=records)
-    owner_family = country_family(records.get(player_house, {}))
-    owner_faction = {
-        'allies': 'Allies', 'soviets': 'Soviets', 'yuri': 'Yuri',
-        'gdi': 'GDI', 'nod': 'Nod',
-    }.get(owner_family)
     replacements = {}
     direct_replacements = {}
     clone_id_by_source = {}
@@ -482,6 +479,13 @@ def build_player_clone_sections(
                         list(support.get('prerequisites', ())) + [alternative]
                     )
 
+    # Spawned infantry must use the same fully buffed identity even when
+    # their ordinary bonuses could otherwise be applied directly to natives.
+    spawn_clone_sources = set()
+    if any(ON_KILL_BUFF_TYPES.intersection(counts) for counts in counts_by_unit.values()):
+        spawn_clone_sources = set(ON_KILL_SPAWN_UNITS.values()).intersection(counts_by_unit)
+        forced_clone_ids = forced_clone_ids | spawn_clone_sources
+
     clone_candidates = [
         (
             unit_id,
@@ -713,6 +717,7 @@ def build_player_clone_sections(
             and (
                 unit_id in buildable_ids
                 or payload_reference_clone
+                or unit_id in spawn_clone_sources
             )
         )
         if (
@@ -741,7 +746,7 @@ def build_player_clone_sections(
             or hero_build_only_clone
             or (
                 unit_id in ambiguous_mission_event_ids
-                and unit_id in buildable_ids
+                and (unit_id in buildable_ids or unit_id in spawn_clone_sources)
                 and unit_id not in reviewed_scripted_objective_clone_ids
             )
         )
@@ -988,7 +993,8 @@ def build_player_clone_sections(
         ):
             weapon_targets['SLOWDOWNWAVEWEAPON']['rof_minimum'] = 45
         if (
-            unit_id != target_unit_id
+            ON_KILL_BUFF_TYPES.intersection(weapon_buff_types)
+            or unit_id != target_unit_id
             or target.get('category') == 'defenses'
             or mission_player_override
             or owned_template is not None
@@ -1102,7 +1108,8 @@ def build_player_clone_sections(
             or installed_payload_buildable
         )
         forced_isolated_clone = (
-            unit_id in unlimited_limit_ids
+            bool(ON_KILL_BUFF_TYPES.intersection(weapon_buff_types))
+            or unit_id in unlimited_limit_ids
             or bool({
                 'build_limit', 'building_limit', 'storage', 'income',
             }.intersection(direct_types))
@@ -1283,13 +1290,13 @@ def build_player_clone_sections(
             wave_range_count = 0
             # Install Necromancy first so later reviewed on-hit effects can
             # clone its private warhead and preserve the KillWeapon chain.
-            for buff_type in sorted(ON_KILL_BUFF_TYPES.intersection(weapon_buff_types)):
-                if on_kill.apply(
-                    unit_id, weapon, weapon_values, weapon_buff_types,
-                    f'{clone_id}{weapon}', owner_faction=owner_faction,
-                ):
-                    handled_on_kill_types.add(buff_type)
-                    applied_weapon = True
+            on_kill_buff = on_kill.apply(
+                unit_id, weapon_values, weapon_buff_types,
+                f'{clone_id}{weapon}', attacker_factions=target.get('factions', ()),
+            )
+            if on_kill_buff:
+                handled_on_kill_types.add(on_kill_buff)
+                applied_weapon = True
             for buff_type in (
                 'damage', 'range', 'reload', 'enhanced_burst',
                 'cryogenic_ammunition', 'cryogenic_ammunition_ii',
@@ -2065,6 +2072,7 @@ def build_player_clone_sections(
         _remove_case_insensitive(miner_values, 'Enslaves')
         miner_values['Enslaves'] = slave_clone_id
 
+    on_kill.finish(clone_id_by_source)
     return PlayerCloneBuildResult(
         section_rules=section_rules,
         replacements=replacements,

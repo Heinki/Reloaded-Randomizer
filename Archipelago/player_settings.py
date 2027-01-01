@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 
+from randomizer.config.player import normalize_mission_exclusions
+
 
 GAMEPLAY_CONFIG_KEYS = (
     'seed',
@@ -74,5 +76,10 @@ def gameplay_config_snapshot(config):
             key: deepcopy(value)
             for key, value in config['generation'].items()
             if key in PLAYER_GENERATION_KEYS
+        }
+        generation = result['generation']
+        normalize_mission_exclusions(generation)
+        result['generation'] = {
+            key: value for key, value in generation.items() if key in PLAYER_GENERATION_KEYS
         }
     return result

@@ -1,9 +1,12 @@
-"""Private weapon/warhead spawning rules for reviewed on-kill rewards."""
+"""Private weapon/warhead spawning rules for on-kill rewards."""
 
-from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES, ON_KILL_VARIANTS, on_kill_variant
+from randomizer.rewards.on_kill import (
+    ON_KILL_BUFF_TYPES, ON_KILL_VARIANTS, on_kill_spawn_unit,
+)
 from .base import _collision_safe_type_id, _remove_case_insensitive, _value_case_insensitive, parse_float
 from .clone_references import _standalone_clone_values_from_maps
 from .ini import all_section_value_maps_preserve
+from .weapon_buffs import _is_direct_weapon_reference_key
 
 
 ANIMATION_REGISTRY = 'RLROnKillAnimations'
@@ -30,14 +33,17 @@ def _reference(value):
 
 
 class OnKillRules:
-    """Allocate one spawn chain per variant in a player-clone batch."""
+    """Allocate a private spawn chain for each buff and infantry type."""
 
-    def __init__(self, lines, installed, rules, reserved_ids, register):
+    def __init__(self, lines, installed, rules, reserved_ids, register, *,
+                 owner_family='', scope=''):
         self.installed = {str(name).upper(): values for name, values in installed.items()}
         self.current = {str(name).upper(): values for name, values in all_section_value_maps_preserve(lines).items()}
         self.rules = rules
         self.reserved = reserved_ids
         self.register = register
+        self.owner_family = owner_family
+        self.scope = scope
         self.chains = {}
 
     def _values(self, section):
@@ -46,55 +52,38 @@ class OnKillRules:
             self.installed.get(section, {}), self.current.get(section, {}),
         )
 
-    def _id(self, buff_id, kind, identity=''):
+    def _id(self, buff_id, kind, identity):
         return _collision_safe_type_id(
             f'RLRK{buff_id}{kind}{identity}',
             f'on-kill:{buff_id}:{kind}:{identity}', self.reserved,
         )
 
-    def apply(
-        self, unit_id, original_weapon, weapon_values, buff_types, identity,
-        owner_faction=None,
-    ):
-        """Modify only a caller-owned weapon copy, returning the applied buff ID."""
-        for buff_id in sorted(ON_KILL_BUFF_TYPES.intersection(buff_types)):
-            variant = on_kill_variant(buff_id, unit_id)
-            if not variant:
+    def apply(self, unit_id, weapon_values, buff_types, identity, *, attacker_factions=()):
+        """Attach a spawn chain to a caller-owned damaging weapon copy."""
+        active_buffs = ON_KILL_BUFF_TYPES.intersection(buff_types)
+        if not active_buffs:
+            return None
+        warhead_id = _reference(_value_case_insensitive(weapon_values, 'Warhead'))
+        projectile = _reference(_value_case_insensitive(weapon_values, 'Projectile'))
+        if (not projectile or not warhead_id
+                or _reference(_value_case_insensitive(weapon_values, 'Spawner')).lower() in ('true', 'yes', '1')
+                or parse_float(_reference(_value_case_insensitive(weapon_values, 'Damage')), 0) <= 0):
+            return None
+        warhead = self._values(warhead_id)
+        if (not _reference(_value_case_insensitive(warhead, 'Verses'))
+                or _reference(_value_case_insensitive(warhead, 'AffectsEnemies', 'yes')).lower() in ('no', 'false', '0')):
+            return None
+        if _reference(_value_case_insensitive(warhead, 'KillWeapon')).lower() not in ('', 'none', '<none>'):
+            return None
+        for buff_id in sorted(active_buffs):
+            variant = ON_KILL_VARIANTS[buff_id]
+            if not variant['enabled']:
                 continue
-            expected = variant['attackers'][unit_id.upper()].get(original_weapon.upper())
-            warhead_id = _reference(_value_case_insensitive(weapon_values, 'Warhead'))
-            native_weapon = self.installed.get(original_weapon.upper(), {})
-            native_projectile = _reference(_value_case_insensitive(native_weapon, 'Projectile'))
-            projectile = _reference(_value_case_insensitive(weapon_values, 'Projectile'))
-            if (not expected or warhead_id.upper() != expected
-                    or not native_projectile or projectile.upper() != native_projectile.upper()
-                    or any(_reference(_value_case_insensitive(weapon_values, flag)).lower() in ('true', 'yes', '1')
-                           for flag in ('Spawner', 'Suicide', 'AreaFire', 'UseFireParticles', 'UseSparkParticles'))
-                    or parse_float(_reference(_value_case_insensitive(weapon_values, 'RadLevel')), 0) > 0
-                    or parse_float(_reference(_value_case_insensitive(weapon_values, 'Damage')), 0) <= 0):
+            source = (on_kill_spawn_unit(self.owner_family, attacker_factions, unit_id)
+                      or variant['spawn_unit']).upper()
+            if not self._values(source):
                 continue
-            warhead = self._values(warhead_id)
-            if (not _reference(_value_case_insensitive(warhead, 'Verses'))
-                    or _reference(_value_case_insensitive(warhead, 'AffectsEnemies', 'yes')).lower() in ('no', 'false', '0')
-                    or parse_float(_reference(_value_case_insensitive(warhead, 'CellSpread')), 0) > 0
-                    or _reference(_value_case_insensitive(warhead, 'InfDeathAnim')).lower() not in ('', 'none', '<none>')
-                    or _reference(_value_case_insensitive(warhead, 'InfDeath', '0')) in ('8', '9', '10')
-                    or any(_reference(_value_case_insensitive(warhead, key)).lower() not in ('', 'none', '<none>')
-                           for key in ('KillWeapon', 'KillWeapon.OnFirer'))):
-                continue
-            source_id = unit_id.upper()
-            fallback_faction = variant['attacker_factions'].get(source_id)
-            faction = (
-                owner_faction
-                if owner_faction in variant['spawn_units']
-                else fallback_faction
-            )
-            spawn_unit = variant['spawn_units'].get(faction)
-            if not spawn_unit:
-                continue
-            chain = self._chain(
-                buff_id, {**variant, 'spawn_unit': spawn_unit},
-            )
+            chain = self._chain(buff_id, variant, source)
             if not chain:
                 continue
             private_wh = self._id(buff_id, 'WH', identity)
@@ -106,44 +95,36 @@ class OnKillRules:
             return buff_id
         return None
 
-    def _spawn_unit(self, buff_id, variant):
-        source = variant['spawn_unit'].upper()
-        native = self.installed.get(source, {})
-        registered = {_reference(value).upper() for value in self.installed.get('INFANTRYTYPES', {}).values()}
-        if source not in registered or not native:
-            return None
-        if not variant['spawn_overrides']:
-            return source
-        spawn_id = self._id(buff_id, 'U')
-        values = _standalone_clone_values_from_maps(native, variant['spawn_overrides'])
+    def _spawn_clone(self, source, clones_by_source):
+        clone = clones_by_source.get(source)
+        if clone in self.rules:
+            return clone
+        clone = self._id('necromancy', 'U', f'{self.scope}|{source}')
+        values = self._values(source)
         _remove_case_insensitive(values, 'TechLevel', 'AllowedToStartInMultiplayer')
         if not _value_case_insensitive(values, 'Image'):
             values['Image'] = source
         values.update({'TechLevel': '-1', 'AllowedToStartInMultiplayer': 'no'})
-        self.register('InfantryTypes', spawn_id)
-        self.rules[spawn_id] = values
-        return spawn_id
+        self.register('InfantryTypes', clone)
+        self.rules[clone] = values
+        clones_by_source[source] = clone
+        return clone
 
-    def _chain(self, buff_id, variant):
-        key = (buff_id, variant['spawn_unit'])
+    def _chain(self, buff_id, variant, source):
+        key = (buff_id, source)
         if key in self.chains:
-            return self.chains[key]
-        # CreateUnit references need an already installed infantry type at art load.
-        if variant['spawn_overrides']:
+            return self.chains[key][0]
+        if not self.installed.get('INVISIBLE'):
             return None
-        spawn = self._spawn_unit(buff_id, variant)
-        if not spawn or not self.installed.get('INVISIBLE'):
-            return None
-        suffix = variant['spawn_unit']
+        suffix = f'{self.scope}|{source}'
         animation = self._id(buff_id, 'A', suffix).upper()
         weapon = self._id(buff_id, 'SpawnW', suffix)
         warhead = self._id(buff_id, 'SpawnWH', suffix)
         for category, type_id in (('Animations', animation), ('WeaponTypes', weapon), ('Warheads', warhead)):
             self.register(category, type_id)
-        self.rules[animation] = {'Image': variant['spawn_art'], 'CreateUnit': spawn}
+        self.rules[animation] = {'Image': variant['spawn_art']}
         self.rules.setdefault(ANIMATION_REGISTRY, {})[animation] = variant['spawn_art']
-        # A positive visual damage value selects AnimList. Zero verses and
-        # explicit house gates stop every receiver from taking damage.
+        # Positive damage selects AnimList. Zero verses and house gates prevent damage.
         self.rules[weapon] = {'Damage': '1', 'ROF': '1', 'Range': '1', 'Speed': '100',
                               'Projectile': 'Invisible', 'Warhead': warhead, 'Bright': 'no'}
         self.rules[warhead] = {
@@ -151,8 +132,14 @@ class OnKillRules:
             'AffectsAllies': 'no', 'AffectsEnemies': 'no', 'AffectsOwner': 'no',
             'Wall': 'no', 'Wood': 'no', 'Tiberium': 'no', 'Malicious': 'no',
         }
-        self.chains[key] = weapon
+        self.chains[key] = (weapon, animation)
         return weapon
+
+    def finish(self, clones_by_source):
+        """Resolve CreateUnit after the batch has applied all infantry buffs."""
+        clones_by_source = dict(clones_by_source)
+        for (_, source), (_, animation) in self.chains.items():
+            self.rules[animation]['CreateUnit'] = self._spawn_clone(source, clones_by_source)
 
     @staticmethod
     def _apply_warhead(warhead, chain, variant):
@@ -193,7 +180,7 @@ def on_kill_weapon_is_effective(sections, details, buff_type):
     clone = normalized.get(str(details.get('clone_id') or '').upper(), {})
     references = {
         _reference(value).upper() for key, value in clone.items()
-        if key in {'primary', 'secondary', 'eliteprimary', 'elitesecondary'}
+        if _is_direct_weapon_reference_key(key)
     }
     for weapon in details.get('weapon_clone_ids', {}).values():
         if weapon.upper() not in references:

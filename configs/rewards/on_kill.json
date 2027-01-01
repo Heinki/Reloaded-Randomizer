@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Reviewed direct-weapon Necromancy variant. Each listed attacker receives one friendly native basic infantry unit for its resolved owner faction, or its reviewed native faction if ownership is ambiguous, from any non-allied kill.",
+  "description": "Player-only weapon effects that raise faction infantry clones.",
   "sections": {
     "variants": [
       {
@@ -8,54 +8,10 @@
         "name": "Necromancy",
         "enabled": true,
         "setting_label": "Necromancy (any enemy kill)",
-        "description": "{plural} create one friendly native basic infantry unit for their resolved owner faction when their normal weapon kills a non-allied unit. If ownership is ambiguous, their reviewed native faction is used. Neutral units can count as non-allied.",
+        "description": "{plural} raise one friendly basic infantry clone for their faction when their combat weapons kill a non-allied unit.",
         "victims": "all",
         "spawn_unit": "E2",
-        "spawn_units": {
-          "Allies": "E1",
-          "Soviets": "E2",
-          "Yuri": "INIT",
-          "GDI": "TSE1",
-          "Nod": "TSNE1"
-        },
-        "attacker_factions": {
-          "E1": "Allies",
-          "E2": "Soviets",
-          "INIT": "Yuri",
-          "TSE1": "GDI",
-          "TSNE1": "Nod",
-          "TSBGGY": "Nod"
-        },
         "spawn_art": "PODRING",
-        "spawn_overrides": {},
-        "attackers": {
-          "E1": {
-            "M60": "SA",
-            "M60E": "SA",
-            "Para": "SSA",
-            "ParaE": "SSA"
-          },
-          "E2": {
-            "M1Carbine": "SA",
-            "M1CarbineE": "SA"
-          },
-          "INIT": {
-            "PsychicJab": "SAFlame",
-            "PsychicJabE": "SAFlame"
-          },
-          "TSE1": {
-            "TSMinigun": "TSSA",
-            "TSMinigunE": "TSSA"
-          },
-          "TSNE1": {
-            "TSMinigun": "TSSA",
-            "TSMinigunE": "TSSA"
-          },
-          "TSBGGY": {
-            "TSRaiderCannon": "TSSA",
-            "TSRaiderCannonE": "SSA"
-          }
-        },
         "default_weight": 15
       }
     ]

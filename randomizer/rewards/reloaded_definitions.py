@@ -518,7 +518,7 @@ for _category, _record in _records():
             'emergency_ejection', 'double_crew', 'emergency_reserves',
         })
     for _buff_id, _variant in ON_KILL_VARIANTS.items():
-        if _variant['enabled'] and _unit_id in _variant['attackers']:
+        if _variant['enabled'] and any(stats.get('damage', 0) > 0 for stats in _weapons.values()):
             _approved_types.add(_buff_id)
     _target['allowed_buff_types'] = sorted(_approved_types)
     BUFF_TARGETS[_unit_id] = _target

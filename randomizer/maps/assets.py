@@ -17,7 +17,7 @@ from randomizer.maps.on_death import (
     SURVIVOR_ANIMATION_REGISTRY,
     survivor_animation_art_aliases,
 )
-from randomizer.maps.on_kill import on_kill_art_aliases
+from randomizer.maps.on_kill import ANIMATION_REGISTRY, on_kill_art_aliases
 from randomizer.rewards.reloaded_definitions import UNIT_SIDEBAR_IMAGES
 
 
@@ -822,7 +822,7 @@ def _require_generated_animation_engine(map_path):
             )
 
 
-def _stage_generated_animation_rules(aliases, target_dir, rules_cache):
+def _stage_generated_animation_rules(aliases, target_dir, rules_cache, map_path):
     """Register generated animations before the engine reads their art."""
     animations = [
         key for key, values in aliases.items()
@@ -831,7 +831,8 @@ def _stage_generated_animation_rules(aliases, target_dir, rules_cache):
     if not animations:
         raise CustomAssetError('Generated animation art is missing')
     text = rules_cache.read_text(encoding='utf-8', errors='ignore')
-    registry = _art_cameo_sections(text).get('ANIMATIONS', {})
+    installed = _art_cameo_sections(text)
+    registry = installed.get('ANIMATIONS', {})
     if not registry:
         raise CustomAssetError('Installed rules contain no animation registry')
     registered = {value.upper() for value in registry.values()}
@@ -846,6 +847,26 @@ def _stage_generated_animation_rules(aliases, target_dir, rules_cache):
         str(key): animation
         for key, animation in enumerate(animations, next_key)
     }
+    preload = {'Animations': entries}
+    map_sections = _art_cameo_sections(
+        Path(map_path).read_text(encoding='utf-8', errors='ignore')
+    )
+    native_infantry = {value.upper() for value in installed.get('INFANTRYTYPES', {}).values()}
+    map_infantry = {
+        value.upper(): key for key, value in map_sections.get('INFANTRYTYPES', {}).items()
+    }
+    # CreateUnit resolves its target during art load. Register clone identities
+    # early, then let the map load their complete, buffed rules normally.
+    for animation in map_sections.get(ANIMATION_REGISTRY.upper(), {}):
+        spawn = aliases[animation.upper()]['CreateUnit']
+        if spawn.upper() in native_infantry:
+            continue
+        key = map_infantry.get(spawn.upper())
+        if key is None or not map_sections.get(spawn.upper()):
+            raise CustomAssetError(f'Missing generated spawn infantry: {spawn}')
+        if key in installed.get('INFANTRYTYPES', {}):
+            raise CustomAssetError(f'Generated spawn infantry slot conflicts with native rules: {key}')
+        preload.setdefault('InfantryTypes', {})[key] = spawn
     target = target_dir / RULES_INI_NAME
     if target.exists() and not target.read_text(
         encoding='utf-8', errors='ignore'
@@ -853,7 +874,7 @@ def _stage_generated_animation_rules(aliases, target_dir, rules_cache):
         raise CustomAssetError(f'Will not overwrite custom rules: {target}')
     target.write_text(
         SURVIVOR_RULES_MARKER + '\n' + _merge_art_section_values(
-            text, {'Animations': entries},
+            text, preload,
         ),
         encoding='utf-8',
     )
@@ -922,7 +943,7 @@ def deploy_generated_unit_art(
         art_text,
     )
     survivor_assets = (
-        [_stage_generated_animation_rules(aliases, target.parent, rules_cache)]
+        [_stage_generated_animation_rules(aliases, target.parent, rules_cache, map_path)]
         if generated_animation_art else []
     )
     merged_art = _merge_art_section_values(art_text, aliases)
