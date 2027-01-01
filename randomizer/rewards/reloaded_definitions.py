@@ -6,6 +6,8 @@ powers. Internal upgrade, converter, debug, AI-only, and CABAL powers are not
 part of the runtime catalogue.
 """
 
+import re
+
 from randomizer.config.static import load_static_config
 from randomizer.config.game_profile import CONTENT_FACTIONS, SHARED_TECH_GROUP
 from randomizer.config.tuning import (
@@ -27,7 +29,7 @@ from randomizer.content.variants import (
 from randomizer.rewards.enemy_scaling import build_enemy_reward_pool
 from randomizer.rewards.power_buff_definitions import build_power_buff_rewards
 from randomizer.rewards.on_kill import (
-    ON_KILL_VARIANTS, on_kill_buff_definitions,
+    ON_KILL_VARIANTS, eligible_on_kill_warhead, on_kill_buff_definitions,
 )
 
 
@@ -162,32 +164,95 @@ def _number(values, key, default=None):
         return default
 
 
-def _interceptor_weapon_metadata(native_values, weapons):
+def _installed_section(name):
+    return _RULES.get(_RULE_NAMES.get(str(name).strip().upper()), {})
+
+
+def native_psionic_immunity(values, category):
+    """Read the authored flag or use the engine's default for this type."""
+    for key, value in values.items():
+        if key.casefold() == 'immunetopsionics':
+            return str(value).strip().casefold() in {'yes', 'true', '1'}
+    return category in {'defenses', 'special_buildings'}
+
+
+PROTECTION_BUFF_TYPES = frozenset({
+    'psychic_firewall', 'cybernetic_shielding', 'radiation_shielding', 'tiberium_infusion',
+})
+
+
+def native_emp_immunity(values, category):
+    """Match Ares' TechnoType defaults when ImmuneToEMP is absent."""
+    flags = {key.casefold(): str(value).strip().casefold() for key, value in values.items()}
+    enabled = {'yes', 'true', '1'}
+    explicit = flags.get('immunetoemp')
+    if explicit in enabled | {'no', 'false', '0'}:
+        return explicit in enabled
+    if category == 'infantry':
+        return flags.get('cyborg') not in enabled
+    if category in {'units', 'aircraft'}:
+        return flags.get('organic') in enabled
+    if flags.get('invisibleingame') in enabled:
+        return True
+    drains_power = flags.get('powered') in enabled and _number(flags, 'Power', 0) < 0
+    special_function = any(
+        flags.get(key) in enabled
+        for key in ('radar', 'gapgenerator', 'sensors', 'laserfencepost')
+    ) or any(
+        flags.get(key, '') not in {'', 'none', '<none>', '-1'}
+        for key in ('superweapon', 'superweapon2', 'undeploysinto', 'powersunit')
+    )
+    return not (drains_power or special_function)
+
+
+def _has_on_kill_weapon(unit_id):
+    if unit_id in ENGINEER_UNIT_IDS:
+        return False
+    return any(
+        eligible_on_kill_warhead(_installed_section(weapon), _installed_section)
+        for key, weapon in _installed_section(unit_id).items()
+        if key.casefold() in {'primary', 'secondary', 'eliteprimary', 'elitesecondary'}
+        or re.fullmatch(r'(?:elite)?weapon\d+', key.casefold())
+    )
+
+
+INTERCEPTOR_BUFF_TYPES = frozenset({'point_defense', 'extended_interception'})
+
+
+def interceptor_buff_metadata(native_values, resolve_section, weapons=None):
     """Resolve the native interceptor slot and verify its projectile bands."""
     yes = {'yes', 'true', '1'}
-    enabled = str(native_values.get('Interceptor', 'no')).strip().casefold() in yes
+    native_values = {key.casefold(): value for key, value in native_values.items()}
+    enabled = str(native_values.get('interceptor', 'no')).strip().casefold() in yes
     native_index = _number(native_values, 'Interceptor.Weapon', None)
 
     def inspect(index, *, stock=False):
-        slot = 'Primary' if index == 0 else 'Secondary' if index == 1 else ''
+        slot = 'primary' if index == 0 else 'secondary' if index == 1 else ''
         weapon_id = str(native_values.get(slot, '') if slot else '').strip().upper()
-        weapon_name = _RULE_NAMES.get(weapon_id)
-        weapon_values = _RULES.get(weapon_name, {}) if weapon_name else {}
-        projectile_id = str(weapon_values.get('Projectile', '')).strip().upper()
-        projectile_name = _RULE_NAMES.get(projectile_id)
-        projectile_values = _RULES.get(projectile_name, {}) if projectile_name else {}
-        supports_aa = str(projectile_values.get('AA', 'no')).strip().casefold() in yes
-        supports_ag = str(projectile_values.get('AG', 'no')).strip().casefold() in yes
-        stats = weapons.get(weapon_id, {})
+        weapon_values = {
+            key.casefold(): value
+            for key, value in resolve_section(weapon_id).items()
+        }
+        projectile_values = {
+            key.casefold(): value for key, value in
+            resolve_section(weapon_values.get('projectile', '')).items()
+        }
+        supports_aa = str(projectile_values.get('aa', 'no')).strip().casefold() in yes
+        supports_ag = str(projectile_values.get('ag', 'no')).strip().casefold() in yes
+        stats = weapons.get(weapon_id, {}) if weapons is not None else {
+            'range': _number(weapon_values, 'Range', 0),
+            'damage': _number(weapon_values, 'Damage', 0),
+        }
         weapon_range = float(stats.get('range') or 0)
         eligible = bool(weapon_id and weapon_range > 0 and (supports_aa or supports_ag))
         if eligible and not stock:
-            warhead_id = str(weapon_values.get('Warhead', '')).strip().upper()
-            warhead_name = _RULE_NAMES.get(warhead_id)
-            warhead = _RULES.get(warhead_name, {}) if warhead_name else {}
+            warhead = {
+                key.casefold(): value for key, value in
+                resolve_section(weapon_values.get('warhead', '')).items()
+            }
             eligible = bool(warhead and float(stats.get('damage') or 0) > 0)
             eligible = eligible and not any(
-                str(values.get(flag, 'no')).strip().casefold() in yes
+                str(values.get(flag.casefold(), 'no')).strip().casefold() in yes
                 for values, flags in (
                     (weapon_values, ('Spawner', 'AreaFire', 'Suicide', 'ElectricAssault')),
                     (warhead, ('MindControl', 'Temporal', 'Airstrike', 'IsLocomotor')),
@@ -214,10 +279,41 @@ def _interceptor_weapon_metadata(native_values, weapons):
                 slot['index'] == native_index,
             ),
         )
+    guard_range = _number(native_values, 'Interceptor.GuardRange', 7)
     return {
-        'enabled': enabled,
-        **selected,
+        'interceptor': enabled,
+        'interceptor_weapon': selected['index'],
+        'interceptor_weapon_range': selected['weapon_range'],
+        'interceptor_projectile_supported': selected['supported'],
+        'interceptor_guard_range': guard_range,
+        'interceptor_guard_ranges': [
+            guard_range,
+            _number(native_values, 'Interceptor.VeteranGuardRange', guard_range),
+            _number(native_values, 'Interceptor.EliteGuardRange', guard_range),
+        ],
     }
+
+
+def interceptor_buff_ranges(target, buff_type):
+    """Return rank ranges when this form can use the interception upgrade."""
+    weapon_range = target.get('interceptor_weapon_range', 0)
+    if not target.get('interceptor_projectile_supported') or weapon_range < 7:
+        return ()
+    native_ranges = target['interceptor_guard_ranges']
+    if buff_type == 'point_defense':
+        if target['interceptor']:
+            return ()
+        return tuple(max(7, native_range) for native_range in native_ranges)
+    rank_ranges = tuple(
+        max(native_range, min(weapon_range, 15, max(10, native_range + 3)))
+        for native_range in native_ranges
+    )
+    if weapon_range <= 7 or not any(
+        min(upgraded, weapon_range) > min(native, weapon_range)
+        for native, upgraded in zip(native_ranges, rank_ranges)
+    ):
+        return ()
+    return rank_ranges
 
 
 def chrono_movement_stats(values, general_values=None):
@@ -363,10 +459,12 @@ for _category, _record in _records():
                 if _radius is not None:
                     _weapon_stats['psi_wave_radius'] = _radius
             _weapons[_weapon_id] = _weapon_stats
-    _interceptor_metadata = _interceptor_weapon_metadata(_native, _weapons)
-    _interceptor_guard_range = _number(_native, 'Interceptor.GuardRange', 7)
+    _interceptor_metadata = interceptor_buff_metadata(
+        _native, _installed_section, _weapons,
+    )
     _target = {
         'category': _runtime_category,
+        'naval': bool(_record.get('naval')),
         'label': _unit_label,
         'display_label': _display_label(_record),
         'plural': _plural(_unit_label),
@@ -379,18 +477,7 @@ for _category, _record in _records():
         'guard_range': _number(
             _native, 'GuardRange', _stats.get('sight') or 1
         ),
-        'interceptor': _interceptor_metadata['enabled'],
-        'interceptor_guard_range': _interceptor_guard_range,
-        'interceptor_guard_ranges': [
-            _interceptor_guard_range,
-            _number(_native, 'Interceptor.VeteranGuardRange',
-                    _interceptor_guard_range),
-            _number(_native, 'Interceptor.EliteGuardRange',
-                    _interceptor_guard_range),
-        ],
-        'interceptor_weapon': _interceptor_metadata['index'],
-        'interceptor_weapon_range': _interceptor_metadata['weapon_range'],
-        'interceptor_projectile_supported': _interceptor_metadata['supported'],
+        **_interceptor_metadata,
         'trainable': bool(_stats.get('trainable', True)),
         'weapons': _weapons,
         'allowed_buff_types': [],
@@ -420,34 +507,6 @@ for _category, _record in _records():
         buff_type for buff_type in _approved_types
         if _unit_id not in MANDATORY_EXCLUDED_BUFF_TYPE_IDS.get(buff_type, ())
     }
-    # These effects use documented TechnoType flags from the installed
-    # Reloaded rules. Add only where the native unit has not already got the
-    # capability, so reward text and generated clone changes remain meaningful.
-    _native_flag_buffs = {
-        'radiation_shielding': 'ImmuneToRadiation',
-        'cybernetic_shielding': 'ImmuneToEMP',
-        'psychic_firewall': 'ImmuneToPsionics',
-    }
-    for _buff_id, _flag in _native_flag_buffs.items():
-        _has_explicit_flag = any(
-            str(name).casefold() == _flag.casefold() for name in _native
-        )
-        if str(_native.get(_flag, 'no')).strip().casefold() not in {
-            'yes', 'true', '1',
-        }:
-            _emp_immune_by_default = (
-                _runtime_category == 'infantry'
-                and str(_native.get('Cyborg', 'no')).strip().casefold()
-                not in {'yes', 'true', '1'}
-            ) or (
-                _runtime_category in {'units', 'aircraft'}
-                and str(_native.get('Organic', 'no')).strip().casefold()
-                in {'yes', 'true', '1'}
-            ) or _runtime_category == 'defenses'
-            if _buff_id != 'cybernetic_shielding' or (
-                _has_explicit_flag or not _emp_immune_by_default
-            ):
-                _approved_types.add(_buff_id)
     _weapon_ids = {str(weapon).upper() for weapon in _weapons}
     for _buff_id in (
         'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
@@ -458,36 +517,10 @@ for _category, _record in _records():
             for weapon_id, stats in _weapons.items()
         ):
             _approved_types.add(_buff_id)
-    if (
-        _runtime_category in {'infantry', 'units'}
-        and not _record.get('naval')
-        and str(_native.get('TiberiumHeal', 'no')).strip().casefold()
-        not in {'yes', 'true', '1'}
-        and str(_RULES.get('General', {}).get('TiberiumHealEnabled', 'no'))
-        .strip().casefold() in {'yes', 'true', '1'}
-    ):
-        _approved_types.add('tiberium_infusion')
-    if (
-        _weapons and _target['interceptor_projectile_supported']
-        and _target['interceptor_weapon_range'] >= 7
-        and not _target['interceptor']
-    ):
-        _approved_types.add('point_defense')
-    if (
-        _weapons and _target['interceptor_projectile_supported']
-        and _target['interceptor_weapon_range'] > 7
-        and any(
-            min(
-                15,
-                max(10, int(_native_range) + 3),
-                _target['interceptor_weapon_range'],
-            ) > min(
-                int(_native_range), _target['interceptor_weapon_range']
-            )
-            for _native_range in _target['interceptor_guard_ranges']
-        )
-    ):
-        _approved_types.add('extended_interception')
+    _approved_types.update(
+        buff_type for buff_type in INTERCEPTOR_BUFF_TYPES
+        if interceptor_buff_ranges(_target, buff_type)
+    )
     if any(float(stats.get('burst') or 0) > 1 for stats in _weapons.values()):
         _approved_types.add('enhanced_burst')
     _survivor_build_limit = _number(
@@ -517,9 +550,6 @@ for _category, _record in _records():
         _approved_types.update({
             'emergency_ejection', 'double_crew', 'emergency_reserves',
         })
-    for _buff_id, _variant in ON_KILL_VARIANTS.items():
-        if _variant['enabled'] and any(stats.get('damage', 0) > 0 for stats in _weapons.values()):
-            _approved_types.add(_buff_id)
     _target['allowed_buff_types'] = sorted(_approved_types)
     BUFF_TARGETS[_unit_id] = _target
 
@@ -569,8 +599,10 @@ for _root_id, _family in LINKED_BUFF_VARIANTS.items():
                     _stat: _number(_weapon_values, _field, 0)
                     for _stat, _field in (
                         ('damage', 'Damage'), ('rof', 'ROF'), ('range', 'Range'),
+                        ('burst', 'Burst'),
                     )
                 }
+        _target.update(interceptor_buff_metadata(_native, _installed_section))
         BUFF_TARGETS[_variant_id] = _target
 
 
@@ -1424,6 +1456,50 @@ def capped_movement_speed(target, count):
         ),
     )
 
+
+for _unit_id, _target in BUFF_TARGETS.items():
+    _category = _target.get('category')
+    if _category not in {'infantry', 'units', 'aircraft', 'defenses', 'special_buildings'}:
+        continue
+    _native = _installed_section(_unit_id)
+    _target['on_kill_eligible'] = _has_on_kill_weapon(_unit_id)
+    _target['native_psionic_immunity'] = native_psionic_immunity(_native, _category)
+    _target['psychic_firewall_eligible'] = not _target['native_psionic_immunity']
+    _native_flags = {key.casefold(): str(value).strip().casefold()
+                     for key, value in _native.items()}
+    _yes = {'yes', 'true', '1'}
+    _protected = {
+        buff_type for buff_type, built_in in (
+            ('psychic_firewall', _target['native_psionic_immunity']),
+            ('cybernetic_shielding', native_emp_immunity(_native, _category)),
+            ('radiation_shielding', _native_flags.get('immunetoradiation') in _yes),
+            ('tiberium_infusion', _native_flags.get('tiberiumheal') in _yes),
+        )
+        if built_in
+    }
+    _compatible = PROTECTION_BUFF_TYPES
+    if (
+        _category not in {'infantry', 'units'}
+        or _native_flags.get('naval', str(_target.get('naval')).casefold()) in _yes
+        or str(_RULES.get('General', {}).get('TiberiumHealEnabled', '')).strip().casefold()
+        not in _yes
+    ):
+        _compatible = _compatible - {'tiberium_infusion'}
+    _target['native_protection_buffs'] = frozenset(_protected)
+    _target['eligible_protection_buffs'] = _compatible - _protected
+
+for _unit_id, _target in BUFF_TARGETS.items():
+    _forms = [BUFF_TARGETS[form] for form in linked_buff_variant_ids(_unit_id)]
+    if _target.get('linked_buff_source'):
+        _forms = [_target]
+    _allowed = set(_target.get('allowed_buff_types', ())) - PROTECTION_BUFF_TYPES
+    if any(form.get('on_kill_eligible') for form in _forms):
+        _allowed.update(
+            buff_id for buff_id, variant in ON_KILL_VARIANTS.items() if variant['enabled']
+        )
+    for _form in _forms:
+        _allowed.update(_form.get('eligible_protection_buffs', ()))
+    _target['allowed_buff_types'] = sorted(_allowed)
 
 UNIT_BUFF_REWARDS = build_buff_rewards()
 

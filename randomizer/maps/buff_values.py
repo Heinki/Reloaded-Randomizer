@@ -2,7 +2,11 @@
 
 from math import isfinite
 
-from randomizer.rewards.reloaded_definitions import upgraded_chrono_movement
+from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES
+from randomizer.rewards.reloaded_definitions import (
+    INTERCEPTOR_BUFF_TYPES, PROTECTION_BUFF_TYPES,
+    interceptor_buff_ranges, upgraded_chrono_movement,
+)
 
 from ._shared import (
     BUFF_EFFECTS,
@@ -157,40 +161,31 @@ def veteran_armor_safety_rules(lines, installed_sections):
     }
 
 def apply_unit_buff_value(values, target, buff_type, count):
-    if buff_type in {'point_defense', 'extended_interception'}:
-        values['Interceptor'] = 'true'
-        values['Interceptor.Weapon'] = str(int(target.get('interceptor_weapon', 0)))
-        native_ranges = target.get('interceptor_guard_ranges') or [
-            target.get('interceptor_guard_range', 7),
-        ] * 3
-        if buff_type == 'point_defense':
-            rank_ranges = [
-                max(7, int(native_range))
-                for native_range in native_ranges
-            ]
-        else:
-            rank_ranges = [
-                max(
-                    int(native_range),
-                    min(
-                        int(target.get('interceptor_weapon_range', 15)),
-                        15,
-                        max(10, int(native_range) + 3),
-                    ),
-                )
-                for native_range in native_ranges
-            ]
-        values['Interceptor.GuardRange'] = str(rank_ranges[0])
-        values['Interceptor.VeteranGuardRange'] = str(rank_ranges[1])
-        values['Interceptor.EliteGuardRange'] = str(rank_ranges[2])
-    elif buff_type == 'tiberium_infusion':
-        values['TiberiumHeal'] = 'yes'
-    elif buff_type == 'radiation_shielding':
-        values['ImmuneToRadiation'] = 'yes'
-    elif buff_type == 'cybernetic_shielding':
-        values['ImmuneToEMP'] = 'yes'
-    elif buff_type == 'psychic_firewall':
-        values['ImmuneToPsionics'] = 'yes'
+    if buff_type in PROTECTION_BUFF_TYPES:
+        if buff_type not in target.get('eligible_protection_buffs', ()):
+            return False
+        flag = {
+            'tiberium_infusion': 'TiberiumHeal',
+            'radiation_shielding': 'ImmuneToRadiation',
+            'cybernetic_shielding': 'ImmuneToEMP',
+            'psychic_firewall': 'ImmuneToPsionics',
+        }[buff_type]
+        _remove_case_insensitive(values, flag)
+        values[flag] = 'yes'
+    elif buff_type in INTERCEPTOR_BUFF_TYPES:
+        rank_ranges = interceptor_buff_ranges(target, buff_type)
+        if not rank_ranges:
+            return False
+        overrides = {
+            'Interceptor': 'true',
+            'Interceptor.Weapon': str(int(target['interceptor_weapon'])),
+            'Interceptor.GuardRange': format_multiplier(rank_ranges[0]),
+            'Interceptor.VeteranGuardRange': format_multiplier(rank_ranges[1]),
+            'Interceptor.EliteGuardRange': format_multiplier(rank_ranges[2]),
+        }
+        for key in overrides:
+            _remove_case_insensitive(values, key)
+        values.update(overrides)
     elif buff_type == 'health':
         multiplier = stacking_multiplier('health', count)
         base_strength = resolved_safe_strength(target)
@@ -318,11 +313,7 @@ def apply_weapon_buff_value(values, base_stats, buff_type, count):
             base_stats['range'] + stacking_amount('range', count)
         )
     elif buff_type == 'reload' and base_stats.get('rof', 0) > 1:
-        value = stacked_weapon_rof(base_stats['rof'], count)
-        minimum = base_stats.get('rof_minimum')
-        if minimum is not None:
-            value = max(float(minimum), value)
-        values['ROF'] = str(int(round(value)))
+        values['ROF'] = str(stacked_weapon_rof(base_stats['rof'], count))
     else:
         return False
     return True
@@ -370,6 +361,7 @@ def _active_direct_buff_counts(
             if (
                 variant_target.get('linked_buff_weapon_only')
                 and reward.get('buff_type') not in WEAPON_STAT_BUFF_TYPES
+                and reward.get('buff_type') not in PROTECTION_BUFF_TYPES
             ):
                 continue
             variant_reward = dict(reward)
@@ -382,6 +374,23 @@ def _active_direct_buff_counts(
         unit_id = str(reward.get('unit') or '').upper()
         target = BUFF_TARGETS.get(unit_id, {})
         if not unit_id or not target:
+            continue
+        forms = (
+            (target,) if target.get('linked_buff_source') else
+            (BUFF_TARGETS[form] for form in linked_buff_variant_ids(unit_id))
+        )
+        if buff_type in PROTECTION_BUFF_TYPES and not any(
+            buff_type in form.get('eligible_protection_buffs', ()) for form in forms
+        ):
+            continue
+        if buff_type in ON_KILL_BUFF_TYPES and not any(
+            form.get('on_kill_eligible') for form in forms
+        ):
+            continue
+        if (
+            buff_type in INTERCEPTOR_BUFF_TYPES and target.get('linked_buff_source')
+            and not interceptor_buff_ranges(target, buff_type)
+        ):
             continue
         if buff_type == 'production' and target.get('global_production'):
             global_production_count += 1

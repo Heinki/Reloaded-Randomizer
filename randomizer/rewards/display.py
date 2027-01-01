@@ -396,7 +396,7 @@ def _uncached_buff_stack_limit(reward):
                 if capped_movement_speed(target, stacks) >= safe_ceiling:
                     return stacks
     if buff_type in {
-        'open_topped', 'cloak', 'sensors', 'veteran',
+        'open_topped', 'cloak', 'sensors', 'veteran', 'psychic_firewall',
         'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
     }:
         return 1

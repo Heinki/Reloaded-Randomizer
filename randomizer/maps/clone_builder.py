@@ -5,6 +5,7 @@ from typing import Any
 
 from randomizer.content.transforms import TRANSFORM_REFERENCE_KEYS
 from randomizer.config.tuning import PSI_WAVE_WEAPON_IDS
+from randomizer.rewards.reloaded_definitions import PROTECTION_BUFF_TYPES
 from randomizer.rewards.on_kill import ON_KILL_BUFF_TYPES, ON_KILL_SPAWN_UNITS
 
 from ._shared import (
@@ -32,6 +33,7 @@ from ._shared import (
     unit_usage_houses,
 )
 from .buff_values import (
+    INTERCEPTOR_BUFF_TYPES,
     _register_map_type,
     apply_unit_buff_value,
     apply_weapon_buff_value,
@@ -60,7 +62,9 @@ from .base import (
 from .weapon_buffs import (
     _is_direct_weapon_reference_key,
     clone_psi_wave_warhead,
+    CRYOGENIC_BUFF_TYPES,
     clone_reviewed_weapon_warhead,
+    cryogenic_weapon_rof,
 )
 from .on_death import SurvivorDeathRules
 from .houses import country_family, player_house_from_map
@@ -981,19 +985,22 @@ def build_player_clone_sections(
                     f'{unit_id} (buff target {target_unit_id}): {exc}'
                 ) from exc
         effective_target = _target_with_effective_unit_stats(
-            target, clone_source_values, ownership_sections_by_lower.get('general')
+            identity_target, clone_source_values, ownership_sections_by_lower.get('general'),
+            resolve_interceptor_section=(
+                lambda name: _standalone_clone_values(
+                    lines, installed_sections,
+                    installed_name_by_lower.get(str(name).strip().lower()),
+                    map_name_by_lower.get(str(name).strip().lower()),
+                )
+            ) if INTERCEPTOR_BUFF_TYPES.intersection(direct_types) else None,
         )
         weapon_targets = {
             str(weapon).upper(): dict(stats)
             for weapon, stats in target.get('weapons', {}).items()
         }
         if (
-            'SLOWDOWNWAVEWEAPON' in weapon_targets
-            and {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}.intersection(counts)
-        ):
-            weapon_targets['SLOWDOWNWAVEWEAPON']['rof_minimum'] = 45
-        if (
             ON_KILL_BUFF_TYPES.intersection(weapon_buff_types)
+            or 'enhanced_burst' in weapon_buff_types
             or unit_id != target_unit_id
             or target.get('category') == 'defenses'
             or mission_player_override
@@ -1041,12 +1048,10 @@ def build_player_clone_sections(
                     'rof': parse_float(
                         _value_case_insensitive(weapon_values, 'ROF', 0), 0
                     ),
+                    'burst': parse_float(
+                        _value_case_insensitive(weapon_values, 'Burst', 1), 1
+                    ),
                 }
-                if (
-                    weapon_id == 'SLOWDOWNWAVEWEAPON'
-                    and {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}.intersection(counts)
-                ):
-                    weapon_targets[weapon_id]['rof_minimum'] = 45
         # Engineer Secondary is a virtual engine scanner, never a buffable
         # weapon reference. Excluding it here prevents creation of an unused
         # scanner clone and makes the safety rule independent of later repair.
@@ -1236,6 +1241,7 @@ def build_player_clone_sections(
                 )
                 section_rules[section_id] = dict(values)
         for buff_type in (
+            'point_defense', 'extended_interception',
             'tiberium_infusion', 'radiation_shielding',
             'cybernetic_shielding', 'psychic_firewall',
             'health', 'armor', 'sight', 'ammo', 'storage', 'income',
@@ -1244,8 +1250,9 @@ def build_player_clone_sections(
             'self_healing_rate', 'cloak', 'sensors', 'production',
             'cost', 'speed',
         ):
+            buff_target = identity_target if buff_type in PROTECTION_BUFF_TYPES else effective_target
             if buff_type in direct_types and apply_unit_buff_value(
-                clone_values, effective_target, buff_type, counts[buff_type]
+                clone_values, buff_target, buff_type, counts[buff_type]
             ):
                 handled_unit_types.add(buff_type)
         for weapon, base_stats in weapon_targets.items():
@@ -1315,8 +1322,11 @@ def build_player_clone_sections(
                         if warhead_id:
                             _remove_case_insensitive(weapon_values, 'Warhead')
                             weapon_values['Warhead'] = warhead_id
-                            if buff_type.startswith('cryogenic_ammunition'):
-                                weapon_values['ROF'] = '45'
+                            if buff_type in CRYOGENIC_BUFF_TYPES:
+                                _remove_case_insensitive(weapon_values, 'ROF')
+                                weapon_values['ROF'] = str(cryogenic_weapon_rof(
+                                    counts.get('reload', 0)
+                                ))
                             handled_weapon_types.add(buff_type)
                             applied_weapon = True
                     elif buff_type == 'range' and weapon.upper() in PSI_WAVE_WEAPON_IDS:
@@ -1747,16 +1757,12 @@ def build_player_clone_sections(
             f'{label} variant {unit_id}' if is_variant else label
         )
         if (
-            unit_id == target_unit_id
-            and (
-                unit_id in buildable_ids
-                or power_delivery_clone
-            )
+            (unit_id in buildable_ids or power_delivery_clone)
             and unit_id not in NONTRAINABLE_UNIT_IDS
         ):
             # Paradrop/DropPod payloads are not factory-buildable, but country
             # Veteran* lists still govern their initial rank. Bind earned
-            # veterancy to the exact delivered clone just like production.
+            # veterancy to the exact delivered clone or buildable form.
             player_veterancy_replacements[unit_id] = clone_id
 
     # Mobile factories are infrastructure, not separate access rewards. Their

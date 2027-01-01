@@ -1,9 +1,9 @@
 """Private weapon/warhead spawning rules for on-kill rewards."""
 
 from randomizer.rewards.on_kill import (
-    ON_KILL_BUFF_TYPES, ON_KILL_VARIANTS, on_kill_spawn_unit,
+    ON_KILL_BUFF_TYPES, ON_KILL_VARIANTS, eligible_on_kill_warhead, on_kill_spawn_unit,
 )
-from .base import _collision_safe_type_id, _remove_case_insensitive, _value_case_insensitive, parse_float
+from .base import _collision_safe_type_id, _remove_case_insensitive, _value_case_insensitive
 from .clone_references import _standalone_clone_values_from_maps
 from .ini import all_section_value_maps_preserve
 from .weapon_buffs import _is_direct_weapon_reference_key
@@ -63,17 +63,8 @@ class OnKillRules:
         active_buffs = ON_KILL_BUFF_TYPES.intersection(buff_types)
         if not active_buffs:
             return None
-        warhead_id = _reference(_value_case_insensitive(weapon_values, 'Warhead'))
-        projectile = _reference(_value_case_insensitive(weapon_values, 'Projectile'))
-        if (not projectile or not warhead_id
-                or _reference(_value_case_insensitive(weapon_values, 'Spawner')).lower() in ('true', 'yes', '1')
-                or parse_float(_reference(_value_case_insensitive(weapon_values, 'Damage')), 0) <= 0):
-            return None
-        warhead = self._values(warhead_id)
-        if (not _reference(_value_case_insensitive(warhead, 'Verses'))
-                or _reference(_value_case_insensitive(warhead, 'AffectsEnemies', 'yes')).lower() in ('no', 'false', '0')):
-            return None
-        if _reference(_value_case_insensitive(warhead, 'KillWeapon')).lower() not in ('', 'none', '<none>'):
+        warhead = eligible_on_kill_warhead(weapon_values, self._values)
+        if warhead is None:
             return None
         for buff_id in sorted(active_buffs):
             variant = ON_KILL_VARIANTS[buff_id]

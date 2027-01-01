@@ -705,13 +705,6 @@
       "id": 86294558
     },
     {
-      "name": "Aircraft Carrier Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298669
-    },
-    {
       "name": "Aircraft Carrier Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -929,13 +922,6 @@
       "id": 86294578
     },
     {
-      "name": "Allied Engineer Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298671
-    },
-    {
       "name": "Allied Engineer Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -1011,6 +997,13 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86294585
+    },
+    {
+      "name": "Allied Gap Generator Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298826
     },
     {
       "name": "Allied Gap Generator Drill I",
@@ -1102,6 +1095,13 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86296815
+    },
+    {
+      "name": "Allied Grand Cannon Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298827
     },
     {
       "name": "Allied Grand Cannon Drill I",
@@ -1706,6 +1706,13 @@
       "id": 86294637
     },
     {
+      "name": "Allied SpySat Uplink Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298828
+    },
+    {
       "name": "Allied SpySat Uplink Drill I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -1718,13 +1725,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86294639
-    },
-    {
-      "name": "Allied SpySat Uplink Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86297799
     },
     {
       "name": "Allied SpySat Uplink Radiation Shielding I",
@@ -5003,13 +5003,6 @@
       "id": 86296865
     },
     {
-      "name": "Chrono Ivan Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298695
-    },
-    {
       "name": "Chrono Ivan Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -5911,13 +5904,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86294908
-    },
-    {
-      "name": "Crazy Ivan Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298700
     },
     {
       "name": "Crazy Ivan Optics I",
@@ -7481,13 +7467,6 @@
       "id": 86296903
     },
     {
-      "name": "Double V3 Launcher Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298710
-    },
-    {
       "name": "Double V3 Launcher Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -7633,13 +7612,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86295037
-    },
-    {
-      "name": "Dreadnought Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298711
     },
     {
       "name": "Dreadnought Optics I",
@@ -8055,6 +8027,13 @@
       "id": 86295077
     },
     {
+      "name": "Firestorm Generator Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298829
+    },
+    {
       "name": "Firestorm Generator Drill I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -8067,13 +8046,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86295079
-    },
-    {
-      "name": "Firestorm Generator Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86297988
     },
     {
       "name": "Firestorm Generator Radiation Shielding I",
@@ -9231,13 +9203,6 @@
       "id": 86295152
     },
     {
-      "name": "GDI Engineer Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298720
-    },
-    {
       "name": "GDI Engineer Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -10050,13 +10015,6 @@
       "id": 86295224
     },
     {
-      "name": "GDI Power Turbine Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298057
-    },
-    {
       "name": "GDI Power Turbine Radiation Shielding I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -10106,6 +10064,13 @@
       "id": 86295230
     },
     {
+      "name": "GDI Upgrade Center Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298830
+    },
+    {
       "name": "GDI Upgrade Center Drill I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -10118,13 +10083,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86295232
-    },
-    {
-      "name": "GDI Upgrade Center Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298059
     },
     {
       "name": "GDI Upgrade Center Radiation Shielding I",
@@ -13095,6 +13053,13 @@
       "id": 86295435
     },
     {
+      "name": "Ion Cannon Uplink Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298831
+    },
+    {
       "name": "Ion Cannon Uplink Drill I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -13107,13 +13072,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86295437
-    },
-    {
-      "name": "Ion Cannon Uplink Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298152
     },
     {
       "name": "Ion Cannon Uplink Radiation Shielding I",
@@ -15489,13 +15447,6 @@
       "id": 86296778
     },
     {
-      "name": "Mirage Tank Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298752
-    },
-    {
       "name": "Mirage Tank Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -16768,13 +16719,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86295654
-    },
-    {
-      "name": "Nod Engineer Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298756
     },
     {
       "name": "Nod Engineer Optics I",
@@ -20200,13 +20144,6 @@
       "id": 86297031
     },
     {
-      "name": "Repair Disk Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298773
-    },
-    {
       "name": "Repair Disk Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -22685,6 +22622,13 @@
       "id": 86296035
     },
     {
+      "name": "Slave Miner Radiation Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298832
+    },
+    {
       "name": "Slave Miner Rapid Regeneration I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -23112,13 +23056,6 @@
       "id": 86296070
     },
     {
-      "name": "Soviet Battle Bunker Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298489
-    },
-    {
       "name": "Soviet Battle Bunker Radiation Shielding I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -23308,13 +23245,6 @@
       "id": 86296079
     },
     {
-      "name": "Soviet Cloning Vats Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298493
-    },
-    {
       "name": "Soviet Cloning Vats Radiation Shielding I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -23397,13 +23327,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86296088
-    },
-    {
-      "name": "Soviet Engineer Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298794
     },
     {
       "name": "Soviet Engineer Optics I",
@@ -23663,6 +23586,20 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86296117
+    },
+    {
+      "name": "Soviet Iron Fist Psychic Firewall I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298833
+    },
+    {
+      "name": "Soviet Iron Fist Radiation Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298834
     },
     {
       "name": "Soviet Iron Fist Rapid Regeneration I",
@@ -24575,6 +24512,13 @@
       "id": 86296177
     },
     {
+      "name": "Stealth Generator (For multiplayer) Cybernetic Shielding I",
+      "classification": "useful",
+      "category": "unit_buffs",
+      "repeatable": true,
+      "id": 86298835
+    },
+    {
       "name": "Stealth Generator (For multiplayer) Drill I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -25049,13 +24993,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86296219
-    },
-    {
-      "name": "Talon Missile Submarine Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298803
     },
     {
       "name": "Talon Missile Submarine Optics I",
@@ -26836,13 +26773,6 @@
       "id": 86296372
     },
     {
-      "name": "V3 Launcher Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298815
-    },
-    {
       "name": "V3 Launcher Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -27676,13 +27606,6 @@
       "id": 86296443
     },
     {
-      "name": "Yuri Cloning Vats Psychic Firewall I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298629
-    },
-    {
       "name": "Yuri Cloning Vats Radiation Shielding I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -27765,13 +27688,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86296452
-    },
-    {
-      "name": "Yuri Engineer Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298821
     },
     {
       "name": "Yuri Engineer Optics I",
@@ -28558,13 +28474,6 @@
       "id": 86297265
     },
     {
-      "name": "Yuri Repair Disk Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298824
-    },
-    {
       "name": "Yuri Repair Disk Optics I",
       "classification": "useful",
       "category": "unit_buffs",
@@ -28766,13 +28675,6 @@
       "category": "unit_buffs",
       "repeatable": true,
       "id": 86296552
-    },
-    {
-      "name": "Yuri Virus Necromancy I",
-      "classification": "useful",
-      "category": "unit_buffs",
-      "repeatable": true,
-      "id": 86298825
     },
     {
       "name": "Yuri Virus Optics I",
@@ -31128,7 +31030,7 @@
       ]
     }
   ],
-  "catalogue_checksum": "ea02b213d18cdf155fbbe73d61704d9b1c325b06a1f84321715ad6def6e3b350",
+  "catalogue_checksum": "150532118c2b2dd0800328ca0d8ca4e0a152c6bd33e8ead9e9f1a109de3816b3",
   "compatible_catalogue_checksums": [
     "0053e46817c9e2f6d952b803d9cb9784da2bb2fde3f9e72a211a057b20ad827d",
     "198064a356904be01a416b993a197a12221725dbacb248c936452c21a3e0ac38",
@@ -75387,7 +75289,7 @@
     "generated_world": "mapping"
   },
   "review": {
-    "standalone_reward_items": 4119,
+    "standalone_reward_items": 4105,
     "victory_missions_verified": 108,
     "objective_runtime_enabled": true,
     "cabal_deferred": true

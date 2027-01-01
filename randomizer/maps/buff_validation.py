@@ -4,6 +4,9 @@ from randomizer.content.healing import self_healing_metadata
 from randomizer.maps.buff_values import _active_direct_buff_counts
 from randomizer.maps.clone_builder import _is_direct_weapon_reference_key
 from randomizer.maps.ini import all_section_value_maps
+from randomizer.maps.weapon_buffs import (
+    CRYOGENIC_BUFF_TYPES, CRYOGENIC_EFFECT_FRAMES, CRYOGENIC_FIRE_INTERVAL,
+)
 from randomizer.rewards.catalogue import (
     BUFF_TARGETS,
     canonical_rewards,
@@ -12,7 +15,8 @@ from randomizer.rewards.catalogue import (
     linked_buff_variant_ids,
     movement_speed_ceiling,
 )
-from randomizer.rewards.rules import buffs_with_unlocked_access
+from randomizer.rewards.reloaded_definitions import PROTECTION_BUFF_TYPES
+from randomizer.rewards.rules import buffs_with_unlocked_access, expand_equivalent_role_buffs
 from .on_death import (
     SURVIVOR_BUFF_TYPES,
     survivor_death_effect_is_effective,
@@ -176,12 +180,20 @@ def _unit_fields_are_effective(
         guard = _numeric(lowered['interceptor.guardrange'])
         base_guard = _numeric(base_values.get('interceptor.guardrange', 7))
         base_enabled = str(base_values.get('interceptor', 'no')).strip().casefold()
+        range_increased = any(
+            (current := _numeric(lowered.get(field))) is not None
+            and current > (_numeric(base_values.get(field, base_guard)) or 0)
+            for field in (
+                'interceptor.guardrange', 'interceptor.veteranguardrange',
+                'interceptor.eliteguardrange',
+            )
+        )
         return (
             str(lowered['interceptor']).strip().casefold() in {'true', 'yes', '1'}
             and guard is not None
             and (
                 base_enabled not in {'true', 'yes', '1'}
-                or guard > (base_guard or 0)
+                or range_increased
             )
         )
     actual = _numeric(lowered[required[0].lower()])
@@ -286,16 +298,17 @@ def _weapon_field_is_effective(
             if buff_type == 'target_painter':
                 effective = (
                     _numeric(warhead_values.get('attacheffect.armormultiplier')) == 0.5
-                    and _numeric(warhead_values.get('attacheffect.duration')) == 20
+                    and _numeric(warhead_values.get('attacheffect.duration')) in {20, 21}
                 )
             else:
-                expected_speed = 0.6 if buff_type == 'cryogenic_ammunition_ii' else 0.8
+                speeds = {0.6} if buff_type == 'cryogenic_ammunition_ii' else {0.6, 0.8}
                 effective = (
                     _numeric(warhead_values.get('attacheffect.speedmultiplier'))
-                    == expected_speed
-                    and _numeric(warhead_values.get('attacheffect.duration')) == 21
+                    in speeds
+                    and _numeric(warhead_values.get('attacheffect.duration'))
+                    == CRYOGENIC_EFFECT_FRAMES
                     and _numeric(weapon_values.get('rof')) is not None
-                    and _numeric(weapon_values.get('rof')) >= 45
+                    and _numeric(weapon_values.get('rof')) > CRYOGENIC_EFFECT_FRAMES
                 )
             if effective:
                 return True
@@ -309,8 +322,14 @@ def _weapon_field_is_effective(
         actual = _numeric(weapon_values.get(field.lower()))
         if base is None or actual is None:
             continue
-        if buff_type == 'reload' and actual < base:
-            return True
+        if buff_type == 'reload':
+            if CRYOGENIC_BUFF_TYPES.intersection(details.get('clone_weapon_buff_types', ())):
+                warhead_id = str(weapon_values.get('warhead') or '').upper()
+                warhead = _lower_values(sections_by_id.get(warhead_id, {}))
+                if _numeric(warhead.get('attacheffect.speedmultiplier')) in {0.6, 0.8}:
+                    base = CRYOGENIC_FIRE_INTERVAL
+            if actual < base:
+                return True
         if buff_type != 'reload' and actual > base:
             return True
     return False
@@ -382,10 +401,12 @@ def validate_generated_unit_buff_changes(
         peers = linked_buff_variant_ids(unit_id) or {unit_id}
         for buff_type, count in sorted(counts.items()):
             if buff_type in ON_KILL_BUFF_TYPES:
-                details = clone_handled.get(unit_id, {})
-                valid = (
-                    buff_type in set(details.get('clone_on_kill_buff_types', ()))
+                candidates = (unit_id,) if target.get('linked_buff_source') else peers
+                valid = any(
+                    buff_type in details.get('clone_on_kill_buff_types', ())
                     and on_kill_weapon_is_effective(sections, details, buff_type)
+                    for peer_id in candidates
+                    if (details := clone_handled.get(peer_id))
                 )
             elif buff_type in SURVIVOR_BUFF_TYPES:
                 details = clone_handled.get(unit_id, {})
@@ -410,21 +431,24 @@ def validate_generated_unit_buff_changes(
                         valid = True
                         break
             else:
-                details = clone_handled.get(unit_id, {})
-                clone_id = str(details.get('clone_id') or '')
-                valid = bool(
-                    clone_id
-                    and buff_type in set(
-                        details.get('clone_unit_buff_types', ())
-                    )
+                candidates = (
+                    peers
+                    if buff_type in PROTECTION_BUFF_TYPES
+                    and buff_type not in target.get('eligible_protection_buffs', ())
+                    else (unit_id,)
+                )
+                valid = any(
+                    buff_type in details.get('clone_unit_buff_types', ())
                     and _unit_fields_are_effective(
                         buff_type,
-                        sections.get(clone_id, {}),
-                        target,
+                        sections.get(str(details.get('clone_id') or ''), {}),
+                        BUFF_TARGETS.get(peer_id, {}),
                         details.get('clone_base_values', {}),
                         allow_existing=bool(target.get('linked_buff_source')),
                         general_values=sections.get('General'),
                     )
+                    for peer_id in candidates
+                    if (details := clone_handled.get(peer_id))
                 )
             entry = {
                 'unit': unit_id,
@@ -443,6 +467,12 @@ def validate_generated_unit_buff_changes(
 
     active = buffs_with_unlocked_access(
         rewards,
+        require_unlocked_access=require_unlocked_access,
+        additional_unlocked_tech_ids=additional_unlocked_tech_ids,
+        share_basic_equivalent_buffs=share_basic_equivalent_buffs,
+    )
+    active = buffs_with_unlocked_access(
+        expand_equivalent_role_buffs(active, enabled=share_basic_equivalent_buffs),
         require_unlocked_access=require_unlocked_access,
         additional_unlocked_tech_ids=additional_unlocked_tech_ids,
         share_basic_equivalent_buffs=share_basic_equivalent_buffs,

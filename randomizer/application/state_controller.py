@@ -713,15 +713,15 @@ class StateController(GenerationSettings):
         if not path:
             return
         try:
-            self.save_current_launcher_config()
+            settings = self.settings_for_export()
             if Path(path).suffix.lower() in {'.yaml', '.yml'}:
                 from Archipelago.yaml_config import serialize_player_yaml
                 from randomizer.core.storage import atomic_write_text
 
                 slot = self.archipelago_slot_var.get().strip() or 'Commander'
-                atomic_write_text(Path(path), serialize_player_yaml(self.config, slot))
+                atomic_write_text(Path(path), serialize_player_yaml(settings, slot))
             else:
-                write_portable_settings(path, self.config)
+                write_portable_settings(path, settings)
         except Exception as exc:
             log_event(
                 'portable_settings_save_failed',

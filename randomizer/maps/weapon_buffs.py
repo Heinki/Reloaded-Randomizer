@@ -2,7 +2,9 @@
 
 import re
 
+from randomizer.rewards.reloaded_definitions import PROTECTION_BUFF_TYPES
 from randomizer.config.tuning import (
+    stacked_weapon_rof,
     PSI_WAVE_WEAPON_IDS,
     REVIEWED_WEAPON_BUFF_ALLOWLISTS,
     psi_wave_radius,
@@ -36,6 +38,7 @@ from ._shared import (
 )
 from .houses import production_house_names
 from .buff_values import (
+    INTERCEPTOR_BUFF_TYPES,
     _active_direct_buff_counts,
     _register_map_type,
     apply_unit_buff_value,
@@ -95,6 +98,18 @@ def clone_psi_wave_warhead(
     return warhead_id, base
 
 
+CRYOGENIC_BUFF_TYPES = frozenset({'cryogenic_ammunition', 'cryogenic_ammunition_ii'})
+CRYOGENIC_EFFECT_FRAMES = 21
+CRYOGENIC_FIRE_INTERVAL = 45
+
+
+def cryogenic_weapon_rof(reload_count):
+    """Apply Reload to the recovery time between cryogenic shots."""
+    return CRYOGENIC_EFFECT_FRAMES + stacked_weapon_rof(
+        CRYOGENIC_FIRE_INTERVAL - CRYOGENIC_EFFECT_FRAMES, reload_count
+    )
+
+
 def clone_reviewed_weapon_warhead(
     lines, rules, weapon_values, weapon_id, buff_type,
     installed_sections, map_sections, reserved_ids,
@@ -129,23 +144,33 @@ def clone_reviewed_weapon_warhead(
         f'{weapon_id}_{buff_type}WH',
         f'player-{buff_type}-warhead:{weapon_id}', reserved_ids,
     )
-    if buff_type in {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}:
+    if buff_type in CRYOGENIC_BUFF_TYPES:
         # SlowdownWeaponEffect is already the native attach type on this
         # weapon's warhead. A private instance strengthens it to the installed
-        # 80% or 90% speed reduction for 21 frames. The generated weapon
-        # clone uses a 45-frame ROF so reapplication cannot hold the target
-        # at the reduced speed continuously.
+        # 0.8x or 0.6x speed for 21 frames. The private weapon has a
+        # separate recovery window so reapplication cannot be continuous.
         warhead_values['AttachEffect.AttachTypes'] = 'SlowdownWeaponEffect'
         warhead_values['AttachEffect.SpeedMultiplier'] = (
             '0.6' if buff_type == 'cryogenic_ammunition_ii' else '0.8'
         )
-        warhead_values['AttachEffect.Duration'] = '21'
+        warhead_values['AttachEffect.Duration'] = str(CRYOGENIC_EFFECT_FRAMES)
         warhead_values['AttachEffect.Cumulative'] = 'no'
     else:
         # Match the installed TargeterWH behavior and keep the effect isolated
         # to this weapon and its generated player clone.
         warhead_values['AttachEffect.Animation'] = 'TARGET_EFFECT'
-        warhead_values['AttachEffect.Duration'] = '20'
+        # Ares uses one duration for the armor and speed multipliers on this
+        # warhead. Keep the 21-frame slow when both rewards are present.
+        has_cryo = (
+            'slowdownweaponeffect' in {
+                name.casefold() for name in comma_items(
+                    _value_case_insensitive(warhead_values, 'AttachEffect.AttachTypes', '')
+                )
+            }
+            and _value_case_insensitive(warhead_values, 'AttachEffect.Duration')
+            == str(CRYOGENIC_EFFECT_FRAMES)
+        )
+        warhead_values['AttachEffect.Duration'] = str(CRYOGENIC_EFFECT_FRAMES) if has_cryo else '20'
         warhead_values['AttachEffect.Cumulative'] = 'no'
         warhead_values['AttachEffect.ArmorMultiplier'] = '0.5'
     _register_map_type(rules, lines, installed_sections, 'Warheads', warhead_id)
@@ -382,6 +407,12 @@ def unit_weapon_buff_rules(
                 target,
                 effective_values,
                 sections_by_lower.get('general'),
+                resolve_interceptor_section=(
+                    lambda name: _standalone_clone_values_from_maps(
+                        installed_sections.get(installed_by_lower.get(str(name).strip().lower()), {}),
+                        native_map_sections.get(native_by_lower.get(str(name).strip().lower()), {}),
+                    )
+                ) if INTERCEPTOR_BUFF_TYPES.intersection(direct_types) else None,
             )
             if 'passenger_capacity' in direct_types:
                 # Native mission transports can deliberately override their
@@ -399,12 +430,9 @@ def unit_weapon_buff_rules(
                             float(str(authored_passengers).strip())
                         )
                     except (TypeError, ValueError):
-                        effective_target = _target_with_effective_unit_stats(
-                            target,
-                            effective_values,
-                            sections_by_lower.get('general'),
-                        )
+                        pass  # The effective target already has the fallback capacity.
             for buff_type in (
+                'point_defense', 'extended_interception',
                 'tiberium_infusion', 'radiation_shielding',
                 'cybernetic_shielding', 'psychic_firewall',
                 'health', 'armor', 'sight', 'ammo', 'storage', 'income',
@@ -456,19 +484,22 @@ def unit_weapon_buff_rules(
                         f'({", ".join(unsafe_weapon_houses)})'
                     )
                     continue
+                weapon_source = _standalone_clone_values_from_maps(
+                    installed_sections.get(installed_by_lower.get(weapon.lower())),
+                    sections_by_lower.get(weapon.lower()),
+                )
+                if 'enhanced_burst' in weapon_buff_types:
+                    base_stats = {
+                        **base_stats,
+                        'burst': parse_float(
+                            _value_case_insensitive(weapon_source, 'Burst', 1), 1
+                        ),
+                    }
                 weapon_values = {}
-                if (
-                    weapon.upper() == 'SLOWDOWNWAVEWEAPON'
-                    and {'cryogenic_ammunition', 'cryogenic_ammunition_ii'}
-                    .intersection(weapon_buff_types)
-                ):
-                    base_stats = dict(base_stats)
-                    base_stats['rof_minimum'] = 45
                 special_warhead_buff = False
                 for buff_type in (
                     'damage', 'range', 'reload', 'enhanced_burst',
-                'cryogenic_ammunition', 'cryogenic_ammunition_ii',
-                'target_painter',
+                    'cryogenic_ammunition', 'cryogenic_ammunition_ii', 'target_painter',
                 ):
                     if buff_type in weapon_buff_types:
                         if buff_type in {
@@ -476,10 +507,7 @@ def unit_weapon_buff_rules(
                             'target_painter',
                         }:
                             source = _standalone_clone_values_from_maps(
-                                installed_sections.get(
-                                    installed_by_lower.get(weapon.lower())
-                                ),
-                                sections_by_lower.get(weapon.lower()),
+                                weapon_source, weapon_values,
                             )
                             warhead_id = clone_reviewed_weapon_warhead(
                                 lines, rule_sections, source, weapon,
@@ -488,8 +516,10 @@ def unit_weapon_buff_rules(
                             )
                             if warhead_id:
                                 weapon_values['Warhead'] = warhead_id
-                                if buff_type.startswith('cryogenic_ammunition'):
-                                    weapon_values['ROF'] = '45'
+                                if buff_type in CRYOGENIC_BUFF_TYPES:
+                                    weapon_values['ROF'] = str(cryogenic_weapon_rof(
+                                        counts.get('reload', 0)
+                                    ))
                                 buff_applied = True
                                 special_warhead_buff = True
                             else:
@@ -642,6 +672,7 @@ def native_variant_unit_buff_rules(
         effective_target = _target_with_effective_unit_stats(
             target, base_values, section_value_map_preserve(lines, 'General')
         )
+        identity_target = BUFF_TARGETS.get(native_unit_id, target)
         updated_values = dict(base_values)
         applied = False
         for buff_type in (
@@ -657,7 +688,7 @@ def native_variant_unit_buff_rules(
                 applied = (
                     apply_unit_buff_value(
                         updated_values,
-                        effective_target,
+                        identity_target if buff_type in PROTECTION_BUFF_TYPES else effective_target,
                         buff_type,
                         counts[buff_type],
                     )
@@ -699,6 +730,9 @@ def native_variant_unit_buff_rules(
             ),
             'rof': parse_float(
                 _value_case_insensitive(base_values, 'ROF', 0), 0
+            ),
+            'burst': parse_float(
+                _value_case_insensitive(base_values, 'Burst', 1), 1
             ),
         }
         weapon_values = {}

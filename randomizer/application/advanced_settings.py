@@ -478,6 +478,7 @@ class AdvancedSettingsController:
             None,
         )
         possible = set(selected['buff_types']) if selected else set()
+        selected_target = BUFF_TARGETS.get(self.advanced_buff_unit_id, {}) if selected else {}
         excluded = self.excluded_unit_buff_types.get(
             self.advanced_buff_unit_id, set()
         )
@@ -510,12 +511,14 @@ class AdvancedSettingsController:
                 if limit is not None
                 else 'no limit'
             )
+            suffix = limit_text if buff_id in possible else ''
+            if (
+                not suffix
+                and buff_id in selected_target.get('native_protection_buffs', ())
+            ):
+                suffix = 'built in'
             self.advanced_unit_buff_checks[buff_id].configure(
-                text=(
-                    f'{base_text} ({limit_text})'
-                    if buff_id in possible
-                    else base_text
-                )
+                text=f'{base_text} ({suffix})' if suffix else base_text
             )
             self.advanced_unit_buff_vars[buff_id].set(
                 buff_id in possible and buff_id not in excluded
