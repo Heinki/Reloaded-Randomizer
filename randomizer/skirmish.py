@@ -37,7 +37,7 @@ def playable_countries():
 
 def discover_maps(root, *, accept_path=None, allow_legacy=False):
     """Offer installed standard AI maps, preserving their authored scripts."""
-    from randomizer.skirmish_factions import map_countries, supports_progression_skirmish
+    from randomizer.skirmish_factions import map_countries, map_metadata, supports_progression_skirmish
 
     root = Path(root)
     result = {}
@@ -70,8 +70,13 @@ def discover_maps(root, *, accept_path=None, allow_legacy=False):
                 countries = tuple(map_countries(root, definition, rows=rows).values())
                 if not countries:
                     continue
-                label = str(source.relative_to(root))
-                result[label] = {'path': str(source), 'name': rows.get('Basic', {}).get('Name', source.stem), 'starts': starts, 'countries': countries, 'progression_eligible': eligible}
+                name = rows.get('Basic', {}).get('Name', '').strip()
+                if not name:
+                    name = map_metadata(root, definition).get('description') or source.stem
+                result[relative] = {
+                    'path': str(source), 'name': name, 'starts': starts,
+                    'countries': countries, 'progression_eligible': eligible,
+                }
             except (OSError, ValueError) as exc:
                 from randomizer.core.diagnostics import event
                 event('skirmish_map_skipped', level=logging.WARNING,
