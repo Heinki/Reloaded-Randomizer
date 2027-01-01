@@ -60,6 +60,10 @@ def _display_buff_reward(reward, entry):
     return display_reward
 
 
+def _has_assigned_unlock(sources):
+    return any(reward.get('kind') != 'buff' for _, reward in sources['assigned'])
+
+
 class UnlockDataController:
 
     def reward_group_label(self, tech_id):
@@ -769,7 +773,7 @@ class UnlockDataController:
                     else 'available'
                     if source_data['available_unlocks'] and not privacy
                     else 'locked'
-                    if source_data['assigned']
+                    if _has_assigned_unlock(source_data)
                     else 'unavailable'
                 )
             )
@@ -825,7 +829,7 @@ class UnlockDataController:
                 else 'available'
                 if source_data['available_unlocks'] and not privacy
                 else 'locked'
-                if source_data['assigned']
+                if _has_assigned_unlock(source_data)
                 else 'unavailable'
             )
             entries.append({
@@ -881,7 +885,7 @@ class UnlockDataController:
                     else 'available'
                     if source_data['available_unlocks'] and not privacy
                     else 'locked'
-                    if source_data['assigned']
+                    if _has_assigned_unlock(source_data)
                     else 'unavailable'
                 )
             )
@@ -1001,12 +1005,11 @@ class UnlockDataController:
         status_labels = {
             'technology': 'Native technology (mission dependent)',
             'unlocked': 'Unlocked',
-            'available': 'Available now',
+            'available': 'Unlock ready',
             'locked': 'Locked',
             'unavailable': (
-                'Not yet received'
-                if archipelago_active
-                else 'Unavailable in this seed'
+                'Archipelago item pending' if archipelago_active
+                else 'Not in this seed' if self.state else 'No seed loaded'
             ),
         }
         arsenal_entry = bool(
@@ -1029,7 +1032,8 @@ class UnlockDataController:
             lines.append(f'Condition: {entry["condition"]}')
             return '\n'.join(lines)
         sources = entry['sources']
-        earned_source_names = list(dict.fromkeys(source for source, _ in sources['earned']))
+        earned_items = sources['earned'] if entry['status'] == 'unlocked' else ()
+        earned_source_names = list(dict.fromkeys(source for source, _ in earned_items))
         available_source_items = (
             sources['available']
             if entry.get('kind') in {'house', 'global'}
@@ -1080,20 +1084,15 @@ class UnlockDataController:
                 if not entry['privacy']
                 else 'Access not currently available.'
             )
-        elif entry['status'] == 'unavailable':
-            availability_lines.append(
-                'Not part of this mission\'s seed-fixed temporary arsenal.'
-                if arsenal_entry
-                else 'May be received later from this Archipelago multiworld.'
-                if archipelago_active
-                else 'Not assigned by this seed and current reward settings.'
-            )
 
         if for_summary:
             lines = [*lines[:2], f'Access: {status_label}']
 
-        earned = [reward for _, reward in sources['earned']]
-        effect_lines = []
+        earned = [reward for _, reward in earned_items]
+        effect_lines = (
+            ['Veterancy · Starts at Veteran rank when trained or built.']
+            if entry.get('starts_veteran') else []
+        )
         if entry.get('kind') == 'house':
             buff_count = sum(
                 1 for reward in earned if reward.get('kind') == 'buff'
@@ -1107,16 +1106,7 @@ class UnlockDataController:
                 ))
         else:
             buffs = {}
-            active_effect_rewards = [*earned, *entry.get('inherited_buffs', ())]
-            if (
-                (arsenal_entry and not entry.get('arsenal_selected'))
-                or (
-                    not arsenal_entry
-                    and entry.get('kind') in {'unit', 'power'}
-                    and entry['status'] != 'unlocked'
-                )
-            ):
-                active_effect_rewards = ()
+            active_effect_rewards = (*earned, *entry.get('inherited_buffs', ()))
             for reward in active_effect_rewards:
                 if reward.get('kind') == 'buff' and reward.get('buff_type') != 'veteran':
                     key = _display_buff_key(reward)
@@ -1155,8 +1145,6 @@ class UnlockDataController:
             and entry['reward'].get('access_category') != 'special_building'
         ):
             effect_lines.extend(reward_rule_summary(entry['reward']))
-        if entry.get('starts_veteran'):
-            effect_lines.append('Starts at Veteran rank when trained or built.')
         if effect_lines:
             lines = [
                 *lines[:2], 'Current effects:',
@@ -1164,53 +1152,6 @@ class UnlockDataController:
                 *(['Includes army-wide upgrades.'] if entry.get('inherited_buffs') else []),
                 '', *lines[2:],
             ]
-
-        inactive_arsenal_buffs = [
-            reward
-            for reward in earned
-            if arsenal_entry
-            and not entry.get('arsenal_selected')
-            and reward.get('kind') == 'buff'
-        ]
-        if inactive_arsenal_buffs:
-            deferred = {}
-            for reward in inactive_arsenal_buffs:
-                key = _display_buff_key(reward)
-                deferred.setdefault(
-                    key, {'reward': _display_buff_reward(reward, entry), 'count': 0}
-                )['count'] += 1
-            lines.append('Earned buffs inactive in this mission:')
-            for buff in deferred.values():
-                for summary in buff_effect_lines(
-                    buff['reward'],
-                    count=buff['count'],
-                    include_label=False,
-                ):
-                    lines.append(f'  {summary}')
-
-        deferred_buffs = [
-            reward
-            for reward in earned
-            if not arsenal_entry
-            and entry.get('kind') in {'unit', 'power'}
-            and entry['status'] != 'unlocked'
-            and reward.get('kind') == 'buff'
-        ]
-        if deferred_buffs:
-            deferred = {}
-            for reward in deferred_buffs:
-                key = _display_buff_key(reward)
-                deferred.setdefault(
-                    key, {'reward': _display_buff_reward(reward, entry), 'count': 0}
-                )['count'] += 1
-            lines.append('Stored buffs (apply after unlock):')
-            for buff in deferred.values():
-                for summary in buff_effect_lines(
-                    buff['reward'],
-                    count=buff['count'],
-                    include_label=False,
-                ):
-                    lines.append(f'  {summary}')
 
         if for_summary:
             return '\n'.join(lines)
